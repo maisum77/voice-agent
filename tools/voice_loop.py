@@ -37,7 +37,19 @@ def main() -> int:
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--input-device", type=int, default=None)
     ap.add_argument("--output-device", type=int, default=None)
+    ap.add_argument("--llm-base-url", default=None,
+                    help="llama-server OpenAI-compatible endpoint (phase 3). "
+                         "Example: http://127.0.0.1:8080/v1. Win: "
+                         "tools/serve_llm.py starts the server.")
+    ap.add_argument("--llm-model", default="qwen35-2b-emotion")
     args = ap.parse_args()
+
+    llm = None
+    if args.llm_base_url:
+        from pipeline.realtime.llm_server import LlamaServer
+
+        llm = LlamaServer(base_url=args.llm_base_url, model=args.llm_model)
+        print(f"[llm] server tier: {args.llm_base_url} / {args.llm_model}")
 
     if args.debug:
         import sounddevice as sd
@@ -45,6 +57,7 @@ def main() -> int:
     agent = VoiceAgent(
         args.base, args.adapter, device=args.device, dtype=args.dtype,
         tts_model=args.tts_model, tts_device=args.tts_device, tts_dtype=args.tts_dtype,
+        load_model=args.llm_base_url is None,
     )
     agent.setup_tts()
 

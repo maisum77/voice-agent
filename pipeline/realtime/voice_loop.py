@@ -18,6 +18,29 @@ from pipeline.realtime.tts_worker import TTSWorker
 from pipeline.realtime.vad import make_vad
 
 
+class TransformersLLM:
+    """Adapter so the in-process transformers tier satisfies the same
+    call contract the llama-server client exposes (two-process rule,
+    plan 3.1: llama-server is primary, this adapter is the fallback)."""
+
+    def __init__(self, model, tokenizer):
+        self.model = model
+        self.tok = tokenizer
+
+    def generate(self, user_text: str, system_prompt: str, cancel_event=None,
+                 history=None, on_token=None, max_tokens: int = 160) -> str:
+        return stream_generate(
+            self.model, self.tok, user_text, system_prompt,
+            cancel_event=cancel_event,
+            max_new_tokens=max_tokens,
+            do_sample=False,
+            repetition_penalty=1.05,
+            history=history,
+            on_token=on_token,
+            stop="\n\n",
+        )
+
+
 class VoiceLoop:
     def __init__(
         self,
@@ -37,6 +60,7 @@ class VoiceLoop:
         event_log=None,
         turn_detector: str = "silence-vad-700ms",
         history: Optional[list] = None,
+        llm=None,
     ):
         self.agent = agent
         self.system_prompt = system_prompt
@@ -44,6 +68,13 @@ class VoiceLoop:
         self.vad = vad if vad is not None else make_vad("auto", vad_threshold)
         self.on_user_text = on_user_text or (lambda t: print(f"user> {t}"))
         self.on_assistant_text = on_assistant_text or (lambda t: print(f"assistant> {t}"))
+
+        # The brain is a llama-server client when one is provided; the
+        # transformers adapter inside the agent process is the fallback
+        # tier (plan section 3.1: two processes, one runtime).
+        if llm is None and getattr(agent, "model", None) is not None:
+            llm = TransformersLLM(agent.model, agent.tok)
+        self._llm = llm
 
         self.sample_rate = 16000
         self.silence_samples = int(self.sample_rate * silence_ms / 1000)
@@ -204,18 +235,12 @@ class VoiceLoop:
             self.on_user_text(text)
             self.event_log.emit("stt_final", t=time.monotonic(), text=text, engine=type(self.stt).__name__)
 
-            raw = stream_generate(
-                self.agent.model,
-                self.agent.tok,
+            raw = self._llm.generate(
                 text,
-                self.system_prompt,
+                system_prompt=self.system_prompt,
                 cancel_event=self._cancel_event,
-                max_new_tokens=160,
-                do_sample=False,
-                repetition_penalty=1.05,
                 history=self._history,
                 on_token=_on_token,
-                stop="\n\n",
             )
             if self._cancel_event.is_set():
                 self.state = "idle"

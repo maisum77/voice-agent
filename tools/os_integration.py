@@ -64,17 +64,23 @@ class VoiceAgent:
 
     def __init__(self, base: Path, adapter: Path, device: str = "mps",
                  dtype: str = "bfloat16", tts_model: Path = DEFAULT_TTS_MODEL,
-                 tts_device: str = "cpu", tts_dtype: str = "float32"):
+                 tts_device: str = "cpu", tts_dtype: str = "float32",
+                 load_model: bool = True):
         self.device = device
         torch_dtype = {"float32": torch.float32, "bfloat16": torch.bfloat16,
                        "float16": torch.float16}[dtype]
 
-        print(f"[integration] loading base {base} on {device} ...")
-        self.tok = AutoTokenizer.from_pretrained(str(base))
-        model = AutoModelForCausalLM.from_pretrained(str(base), dtype=torch_dtype)
-        print(f"[integration] applying emotion adapter {adapter} ...")
-        self.model = PeftModel.from_pretrained(model, str(adapter))
-        self.model = self.model.to(device).eval()
+        if load_model:
+            print(f"[integration] loading base {base} on {device} ...")
+            self.tok = AutoTokenizer.from_pretrained(str(base))
+            model = AutoModelForCausalLM.from_pretrained(str(base), dtype=torch_dtype)
+            print(f"[integration] applying emotion adapter {adapter} ...")
+            self.model = PeftModel.from_pretrained(model, str(adapter))
+            self.model = self.model.to(device).eval()
+        else:
+            # The brain runs in llama-server (phase 3): no in-process model.
+            self.tok = None
+            self.model = None
 
         self.guard = GenerationGuard()
         self.tts_engine = None          # set once setup_tts() runs
@@ -138,6 +144,13 @@ class VoiceAgent:
           reasons      why the turn is serious (empty if not)
         """
         system = SYSTEM_PROMPT.read_text(encoding="utf-8")
+        if self.model is None or self.tok is None:
+            raise RuntimeError(
+                "no in-process model: this agent was built with load_model=False "
+                "(the brain runs in llama-server - start it with "
+                "tools/serve_llm.py and drive it via tools/voice_loop.py "
+                "--llm-base-url, or pass load_model=True)"
+            )
 
         prompt = self.tok.apply_chat_template(
             [
