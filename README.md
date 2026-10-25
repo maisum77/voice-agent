@@ -295,13 +295,36 @@ Free/open-source loop (talk → emotion-aware reply → speech, with barge-in):
 ```bash
 .venv/bin/python -m pip install sounddevice numpy scipy librosa
 .venv/bin/python -m pip install silero-vad  # or rely on energy VAD fallback
-.venv/bin/python -m pip install faster-whisper  # or pywhispercpp / openai-whisper
+.venv/bin/python -m pip install useful-moonshine-onnx faster-whisper
 .venv/bin/python tools/voice_loop.py --stt-model base --vad-threshold 0.4
 ```
 
 Modules live under `pipeline/realtime/` (audio_io, vad, stt, llm_stream, tts_worker, voice_loop).
-Barge-in reuses `GenerationGuard` via a shared epoch counter; the reply is generated in
-full before the guard + segmenter + TTS, so emotion correctness is preserved.
+Barge-in reuses `GenerationGuard` via a shared epoch counter; the reply streams to TTS as
+sentences while it is generated, so the first audio starts before the reply ends.
+
+### Rebuild stages (per the architecture plan)
+
+The rebuild lands in phases, each with a measured exit gate:
+
+- **Phase 0** — latency event harness (`pipeline/realtime/events.py` +
+  `bench/latency.py`) and hotfixes HF-1..HF-10. Done.
+- **Phase 1** — audio front-end: capture opens at the device's native rate and
+  resamples to 16 kHz with soxr (a missing resampler raises, never silences),
+  PipeWire echo cancellation is installed from `deploy/pipewire/99-echo-cancel.conf`
+  via `make aec-setup`, and `make loopback` proves the agent never transcribes
+  its own playback (runs on the Linux target).
+- **Phase 2** — STT swap: `MoonshineSTT` (ONNX base) is the primary transcriber,
+  faster-whisper `distil-small.en` int8 is the fallback tier, both behind
+  `make_stt()`. Weights: `make fetch TARGETS=moonshine_base,stt_distil`.
+- **Phase 3** — llama-server behind the loop (Qwen3.5-2B Q4_K_M, six-turn ring
+  buffer) replaces in-process transformers.
+- **Phase 4** — NeuTTS Air replaces the codec engine, cloning the existing bank.
+
+Gates, not opinions: `make stt-wer` (WER <= 8% and finalise p95 <= 0.4 s on the
+50-utterance set, scored with Moonshine base locally at 3.5 WER / 67 ms p95),
+`bench/loopback_aec.py` for the self-echo check, `bench/latency.py` for every
+session against the 1.8 s / 2.5 s end-to-end budget.
 
 ## Layout
 
@@ -332,8 +355,12 @@ pipeline/
 
   tts/qwen3.py               bank cloning, splicing, interruption guard
 bench/
+  latency.py                 score a session against the plan's budget table
+  stt_wer.py                 STT gate: WER + finalise latency on a 50-utterance set
+  loopback_aec.py            phase-1 gate: the mic must not hear the agent
   audition.py                render the model's replies to audio
   audio/prompts.json         the audition prompt set
+  audio/prompts50.json       the STT WER gate set
 notebooks/
   train_emotion_kaggle.ipynb generated, self-contained
 data/

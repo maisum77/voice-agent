@@ -6,7 +6,7 @@ AGENTROUTER_BASE_URL ?= https://agentrouter.org/v1
 AGENTROUTER_MODEL ?= qwen-plus
 
 .DEFAULT_GOAL := help
-.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models
+.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -15,8 +15,19 @@ help: ## show this help
 test: ## run the tag vocabulary round-trip tests
 	$(PY) tools/test_tags.py
 
-fetch: ## download the teacher and the MLX base (resumable)
-	$(PY) tools/fetch_models.py
+TARGETS ?= moonshine_base,stt_distil
+
+fetch: ## fetch model weights: make fetch TARGETS=moonshine_base,stt_distil,teacher
+	$(PY) tools/fetch_models.py --targets "$(TARGETS)"
+
+stt-wer: ## STT gate: WER <=8% and finalise p95 <=0.4s on the 50-utterance set
+	$(PY) bench/stt_wer.py --engine say
+
+loopback: ## phase-1 gate: the agent must not transcribe its own playback
+	$(PY) bench/loopback_aec.py --bank models/voice/bank
+
+aec-setup: ## install the PipeWire echo-cancel config on the Linux target
+	bash tools/setup_pipewire_aec.sh
 
 data: ## unify the three dataset sources and split them
 	$(PY) tools/load_dataset.py

@@ -8,6 +8,10 @@ and dropping connection needs.
 
 For every file we know the expected size from the Hub API, so the loop can
 tell "done" from "still going" and keep going until the size matches.
+
+Targets cover the plan's model manifest (table 6):
+
+    make fetch-models TARGETS=moonshine_base,stt_distil
 """
 
 from __future__ import annotations
@@ -21,20 +25,68 @@ import time
 import urllib.request
 from pathlib import Path
 
-DEFAULT_REPOS = {
-    "teacher": "mlx-community/Qwen3.5-9B-4bit",
-    "mlx_base": "mlx-community/Qwen3.5-0.8B-MLX-bf16",
+# target -> (repo, subfolder, only_exact_files, dest_subdir)
+#   subfolder None  -> every file of the repo is fetched
+#   only None       -> every matching file under subfolder is fetched
+TARGETS = {
+    # --- STT (chapter 4.3): Moonshine primary, distil fallback ------------
+    "moonshine_base": (
+        "moonshine-ai/moonshine", "onnx/merged/base/float",
+        ("encoder_model.onnx", "decoder_model_merged.onnx"),
+        "models/moonshine/base",
+    ),
+    # Low-RAM tier for constrained devices.
+    "moonshine_tiny": (
+        "moonshine-ai/moonshine", "onnx/merged/tiny/float",
+        ("encoder_model.onnx", "decoder_model_merged.onnx"),
+        "models/moonshine/tiny",
+    ),
+    "stt_distil": (
+        "Systran/faster-distil-whisper-small.en", None, None,
+        "models/stt/distil-small.en",
+    ),
+    # --- LLM brain (chapter 4.4): converted to GGUF before serving --------
+    "llm_qwen35_2b": (
+        "Qwen/Qwen3.5-2B", None, None,
+        "models/llm/qwen35_2b",
+    ),
+    # --- The voice (chapter 4.5): NeuTTS Air + NeuCodec ------------------
+    "tts_neutts_air": (
+        "neuphonic/neutts-air", None,
+        ("neutss-air-BF16.gguf", "config.json", "generation_config.json",
+         "tokenizer.json", "tokenizer_config.json", "vocab.json"),
+        "models/neutts-air",
+    ),
+    "tts_neucodec": (
+        "neuphonic/neucodec", None, None,
+        "models/neucodec",
+    ),
+    # --- Legacy targets kept for the v1 / teacher path --------------------
+    "teacher": (
+        "mlx-community/Qwen3.5-9B-4bit", None, None,
+        "models/teacher/Qwen3.5-9B-4bit",
+    ),
+    "mlx_base": (
+        "mlx-community/Qwen3.5-0.8B-MLX-bf16", None, None,
+        "models/mlx_base/Qwen3.5-0.8B-MLX-bf16",
+    ),
     # Runtime TTS: clones the voice from the bank clips.
-    "tts_base": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "tts_base": (
+        "Qwen/Qwen3-TTS-12Hz-0.6B-Base", None, None,
+        "models/tts_base/Qwen3-TTS-12Hz-0.6B-Base",
+    ),
     # Build-time only: renders the emotion reference clips. Never shipped.
-    "tts_design": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "tts_design": (
+        "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", None, None,
+        "models/tts_design/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    ),
 }
 
 # Small files we never need to bother resuming.
 SKIP_PATTERNS = (".gitattributes", ".md")
 
 
-def repo_files(repo: str) -> list[dict]:
+def repo_files(repo: str, subfolder: str | None, only: tuple | None) -> list[dict]:
     url = f"https://huggingface.co/api/models/{repo}?blobs=true"
     req = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
     with urllib.request.urlopen(req, timeout=60) as resp:
@@ -42,13 +94,19 @@ def repo_files(repo: str) -> list[dict]:
     out = []
     for sib in data.get("siblings", []):
         name = sib["rfilename"]
-        if any(name.endswith(p) for p in SKIP_PATTERNS):
+        if subfolder:
+            if not name.startswith(f"{subfolder}/"):
+                continue
+            name = name[len(subfolder) + 1:]
+        if any(name == p or name.endswith(p) for p in SKIP_PATTERNS):
+            continue
+        if only and name not in only:
             continue
         size = sib.get("size")
         if size is None:
             try:
                 req = urllib.request.Request(
-                    f"https://huggingface.co/{repo}/resolve/main/{name}",
+                    f"https://huggingface.co/{repo}/resolve/main/{subfolder + '/' if subfolder else ''}{name}",
                     method="HEAD",
                     headers={"User-Agent": "curl/8"},
                 )
@@ -90,30 +148,39 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default=None, help="explicit repo id")
     ap.add_argument("--dest", type=Path, default=None)
-    ap.add_argument("--targets", default="teacher,mlx_base", help="named targets")
+    ap.add_argument(
+        "--targets", default="moonshine_base,stt_distil",
+        help=f"named targets (available: {', '.join(TARGETS)})",
+    )
     args = ap.parse_args()
 
     jobs = (
         [(args.repo, args.dest)]
         if args.repo
-        else [(DEFAULT_REPOS[t], Path("models") / t / DEFAULT_REPOS[t].split("/")[-1])
-              for t in args.targets.split(",") if t in DEFAULT_REPOS]
+        else [(TARGETS[t], t) for t in args.targets.split(",") if t in TARGETS]
     )
 
-    for repo, dest in jobs:
+    for job, target in jobs:
+        if isinstance(job, tuple):
+            repo, subfolder, only, dest = job
+            dest = Path(dest)
+        else:
+            repo, dest = job, Path("models") / target / job.split("/")[-1]
+            subfolder, only = None, None
         print(f"== {repo} -> {dest}")
-        files = repo_files(repo)
+        files = repo_files(repo, subfolder, only)
         total = sum(f["size"] for f in files)
         print(f"   {len(files)} files, {total / 1e9:.2f} GB")
         t0 = time.time()
         for f in sorted(files, key=lambda x: -x["size"]):
             name = f["name"]
+            rel = f"{subfolder}/{name}" if subfolder else name
             target = dest / name
             if target.exists() and f["size"] and target.stat().st_size >= f["size"]:
                 print(f"   have {name} ({target.stat().st_size / 1e6:.1f} MB)")
                 continue
             print(f"   get  {name} ({f['size'] / 1e6:.1f} MB)")
-            ok = fetch(repo, name, target, f["size"])
+            ok = fetch(repo, rel, target, f["size"])
             if not ok:
                 print(f"   FAILED {name}")
                 return 1

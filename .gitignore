@@ -18,6 +18,8 @@ __pycache__/
 venv/
 
 # Benchmark artefacts
+bench/stt_wer/
+bench/audition/
 bench/audio/*.aiff
 bench/audition/*.wav
 *.log
