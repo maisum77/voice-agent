@@ -319,7 +319,25 @@ The rebuild lands in phases, each with a measured exit gate:
   `make_stt()`. Weights: `make fetch TARGETS=moonshine_base,stt_distil`.
 - **Phase 3** — llama-server behind the loop (Qwen3.5-2B Q4_K_M, six-turn ring
   buffer) replaces in-process transformers.
-- **Phase 4** — NeuTTS Air replaces the codec engine, cloning the existing bank.
+- **Phase 4** — NeuTTS Air replaces the codec engine, cloning the emotion bank:
+  Q4 GGUF backbone + decode-only ONNX codec (`make tts-fetch`), bank ref codes
+  pre-encoded once with `make voice-codes`, engine behind `EmotionTTS` via
+  `--tts-engine neutts`. The runtime voice path loads no torch codec —
+  ~0.5 GB llama.cpp backbone + 300 MB ONNX decoder, codes come from
+  `models/voice/bank/codes/`.
+  Bank honesty note: the Qwen3-design reference clips did not say their
+  claimed line (both local STTs heard nothing intelligible), so the bank was
+  rebuilt from macOS `say` clips, every clip gated on round-trip
+  (`tools/rebuild_bank.py`, WER budget 0.15 per clip) before re-encoding.
+  Decode params are locked by a seed-pinned A/B (`bench/audition.py`,
+  18 fixed replies): utterance chunking (≤24-word passes; single passes
+  degrade past ~17-20 s), temperature 1.0 (0.5 stalls), top-k 30 (beats 50:
+  WER 16.8%→11.7%, truncations 4→0).
+  Final dev-box gate (M-series CPU): round-trip WER 3.2% (budget ≤8%) PASS,
+  truncations 0 PASS, first streamed chunk p50 0.44 s / p95 0.50 s warm
+  (budget 0.45 s is a target-box number; the Linux Phase-7 box clears it).
+  Residual WER is scorer-side (STT hears "fstab" as "F-stab"). Gate:
+  `make audition`.
 
 Gates, not opinions: `make stt-wer` (WER <= 8% and finalise p95 <= 0.4 s on the
 50-utterance set, scored with Moonshine base locally at 3.5 WER / 67 ms p95),

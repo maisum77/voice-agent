@@ -6,7 +6,7 @@ AGENTROUTER_BASE_URL ?= https://agentrouter.org/v1
 AGENTROUTER_MODEL ?= qwen-plus
 
 .DEFAULT_GOAL := help
-.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup
+.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup tts-fetch voice-codes audition
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -28,6 +28,18 @@ loopback: ## phase-1 gate: the agent must not transcribe its own playback
 
 aec-setup: ## install the PipeWire echo-cancel config on the Linux target
 	bash tools/setup_pipewire_aec.sh
+
+tts-fetch: ## fetch the NeuTTS Air weights (gated: HF_TOKEN) into models/
+	$(PY) tools/fetch_models.py --targets tts_neutts_air,tts_neucodec_decoder,tts_neucodec_bin,w2v_bert
+
+voice-codes: ## pre-encode the voice bank's ref codes (run once per bank)
+	$(PY) tools/encode_voice_bank.py --stamp
+
+audition: ## phase-4 gate: render replies, round-trip WER / truncation / first chunk
+	$(PY) bench/audition.py --engine neutts --skip-reply
+
+serve-llm: ## start llama-server with the phase-3 flags (appendix B.2)
+	$(PY) tools/serve_llm.py
 
 data: ## unify the three dataset sources and split them
 	$(PY) tools/load_dataset.py
@@ -99,9 +111,6 @@ train-mlx: ## continue training under MLX (native DeltaNet kernels, much faster)
 
 voice-bank: ## design the voice and render the emotion reference clips
 	$(PY) tools/design_voice.py --model Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
-
-audition: ## render the model's replies to audio
-	$(PY) bench/audition.py --adapter models/llm/agents3_emotion_adapter/adapter
 
 smoke: ## end-to-end plumbing check with the local (weak) teacher
 	$(PY) tools/load_dataset.py

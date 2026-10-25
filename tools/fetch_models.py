@@ -51,15 +51,32 @@ TARGETS = {
         "models/llm/qwen35_2b",
     ),
     # --- The voice (chapter 4.5): NeuTTS Air + NeuCodec ------------------
+    # Q4_0 GGUF backbone, run by llama-cpp-python inside the agent process.
     "tts_neutts_air": (
-        "neuphonic/neutts-air", None,
-        ("neutss-air-BF16.gguf", "config.json", "generation_config.json",
-         "tokenizer.json", "tokenizer_config.json", "vocab.json"),
+        "neuphonic/neutts-air-q4-gguf", None,
+        ("neutts-air-Q4_0.gguf",),
         "models/neutts-air",
     ),
-    "tts_neucodec": (
-        "neuphonic/neucodec", None, None,
+    # Decode-only codec stage (int8 ONNX): codes -> 24 kHz audio at runtime.
+    "tts_neucodec_decoder": (
+        "neuphonic/neucodec-onnx-decoder-int8", None,
+        ("model.onnx",),
+        "models/neucodec-onnx-decoder-int8",
+    ),
+    # Build-time only: the neucodec checkpoint the pip package's loader
+    # understands (pytorch_model.bin). Needed once to encode bank codes;
+    # the runtime voice path never loads it.
+    "tts_neucodec_bin": (
+        "neuphonic/neucodec", None,
+        ("pytorch_model.bin",),
         "models/neucodec",
+    ),
+    # Semantic backbone of the neucodec encoder (public, no auth). Encode
+    # time only: the runtime voice path never loads it.
+    "w2v_bert": (
+        "facebook/w2v-bert-2.0", None,
+        ("config.json", "model.safetensors", "preprocessor_config.json"),
+        "models/w2v-bert-2.0",
     ),
     # --- Legacy targets kept for the v1 / teacher path --------------------
     "teacher": (
@@ -86,9 +103,31 @@ TARGETS = {
 SKIP_PATTERNS = (".gitattributes", ".md")
 
 
+def _hf_token() -> str:
+    """Env first, then a CLI login token (hf auth login stores it)."""
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        from huggingface_hub import get_token
+
+        return (get_token() or "").strip()
+    except Exception:
+        return ""
+
+
+def _hf_headers() -> dict[str, str]:
+    """Auth for gated repos (neuphonic). Set HF_TOKEN or run `hf auth login`."""
+    headers = {"User-Agent": "curl/8"}
+    token = _hf_token()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def repo_files(repo: str, subfolder: str | None, only: tuple | None) -> list[dict]:
     url = f"https://huggingface.co/api/models/{repo}?blobs=true"
-    req = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
+    req = urllib.request.Request(url, headers=_hf_headers())
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.loads(resp.read())
     out = []
@@ -131,6 +170,10 @@ def fetch(repo: str, name: str, dest: Path, expected: int, attempts: int = 60) -
             "--show-error", "--connect-timeout", "30", "--max-time", "7200",
             "-o", str(dest), url,
         ]
+        token = _hf_token()
+        if token:
+            # Header first so auth applies to the redirect chain as well.
+            cmd = cmd[:2] + ["-H", f"Authorization: Bearer {token}"] + cmd[2:]
         # No --speed-limit: on a slow but steady link, aborting for being slow
         # just throws away the connection and the bytes already transferred.
         subprocess.run(cmd, check=False)

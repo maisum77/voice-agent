@@ -27,6 +27,8 @@ def main() -> int:
     ap.add_argument("--tts-model", type=Path, default=DEFAULT_TTS_MODEL)
     ap.add_argument("--tts-device", default="cpu")
     ap.add_argument("--tts-dtype", default="float32")
+    ap.add_argument("--tts-engine", default="auto",
+                    choices=["auto", "neutts", "qwen3"])
     ap.add_argument("--stt-backend", default="auto")
     ap.add_argument("--stt-model", default="base")
     ap.add_argument("--stt-device", default="cpu")

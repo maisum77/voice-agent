@@ -151,8 +151,14 @@ def nonverbals_of(text: str) -> list[str]:
 
 
 def spoken_text(text: str) -> str:
-    """The text as it will be spoken: tags removed, whitespace tidied."""
+    """The text as it will be spoken: tags removed, whitespace tidied.
+
+    Markdown emphasis markers go too: emphasized prose (``*real*``,
+    ``sure``) would otherwise be read aloud as the word "asterisk" or
+    "backtick" by the phonemizer.
+    """
     out = re.sub(r"[ \t]+", " ", strip_all_tags(text))
+    out = out.replace("*", "").replace("`", "")
     out = re.sub(r"\s+([,.;:!?])", r"\1", out)
     return re.sub(r" +([,.;:!?])", r"\1", out).strip()
 

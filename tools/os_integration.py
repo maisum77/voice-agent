@@ -103,9 +103,18 @@ class VoiceAgent:
     # ------------------------------------------------------------------ #
     # TTS setup: needs a populated voice bank (see tools/design_voice.py)
     # ------------------------------------------------------------------ #
-    def setup_tts(self) -> bool:
+    def setup_tts(self, tts_engine: str = "auto") -> bool:
         """Build the EmotionTTS pipeline from the voice bank. Returns False if
-        the bank is missing (expected until design_voice.py runs successfully)."""
+        the bank is missing (expected until design_voice.py runs successfully).
+
+        ``tts_engine`` selects the tier (plan section 4.5):
+            auto    neutts-air when the Q4 GGUF + ONNX decoder are installed,
+                    otherwise the Qwen3-TTS torch tier;
+            neutts  NeuTTS Air GGUF backbone + decode-only ONNX codec
+                    (CPU-light; voice path never loads the torch codec);
+            qwen3   Qwen3-TTS 0.6B-Base torch cloning (the v1 tier).
+        Named tiers fail loud — a missing engine is never silently swapped.
+        """
         bank_json = VOICE_BANK / "bank.json"
         if not bank_json.exists():
             print("[integration] voice bank missing at "
@@ -113,18 +122,42 @@ class VoiceAgent:
             print("[integration] run: .venv/bin/python tools/design_voice.py")
             return False
 
-        if not self.tts_model_path.exists():
-            print(f"[integration] TTS model missing at {self.tts_model_path} - "
-                  "TTS disabled.")
-            return False
-
-        print(f"[integration] loading voice bank from {VOICE_BANK} ...")
         self.voice_bank = VoiceBank.load(VOICE_BANK)
 
-        print(f"[integration] loading TTS engine {self.tts_model_path} "
-              f"on {self.tts_device} ...")
-        engine = Qwen3TorchEngine(self.tts_model_path, device=self.tts_device,
-                                  dtype=self.tts_dtype)
+        if tts_engine in ("auto", "neutts"):
+            try:
+                from pipeline.tts.neutts import NeuTtsAirEngine
+
+                engine = NeuTtsAirEngine()
+                print("[integration] TTS tier: NeuTTS Air (GGUF + ONNX codec)")
+            except RuntimeError as exc:
+                if tts_engine == "neutts":
+                    raise
+                if tts_engine == "auto":
+                    print(f"[integration] neutts-air unavailable: {exc}")
+                    engine = None
+        else:
+            engine = None
+
+        if engine is None and tts_engine in ("auto", "qwen3"):
+            if not self.tts_model_path.exists():
+                if tts_engine == "qwen3":
+                    raise RuntimeError(
+                        f"qwen3 TTS model missing at {self.tts_model_path} - "
+                        "fetch with: make fetch TARGETS=tts_base"
+                    )
+                print(f"[integration] qwen3 TTS model missing at "
+                      f"{self.tts_model_path}")
+            else:
+                print(f"[integration] loading TTS engine {self.tts_model_path} "
+                      f"on {self.tts_device} ...")
+                engine = Qwen3TorchEngine(self.tts_model_path, device=self.tts_device,
+                                          dtype=self.tts_dtype)
+
+        if engine is None:
+            raise RuntimeError(
+                f"no TTS engine available for tier {tts_engine!r}"
+            )
         self.tts_engine = EmotionTTS(engine, self.voice_bank, self.guard)
         print("[integration] TTS ready - emotion voice cloning enabled.")
         return True
@@ -302,6 +335,10 @@ def main() -> int:
                     help="cpu | mps | cuda (TTS engine device, default cpu)")
     ap.add_argument("--tts-dtype", default="float32",
                     help="float32 | bfloat16 | float16 (TTS engine dtype)")
+    ap.add_argument("--tts-engine", default="auto",
+                    choices=["auto", "neutts", "qwen3"],
+                    help="TTS tier (plan 4.5): auto prefers the NeuTTS Air "
+                         "GGUF engine and falls back to qwen3")
     ap.add_argument("--voice-loop", action="store_true",
                     help="start the real-time interruptible voice loop")
     ap.add_argument("--stt-backend", default="auto",
@@ -317,7 +354,7 @@ def main() -> int:
     agent = VoiceAgent(args.base, args.adapter, device=args.device,
                        dtype=args.dtype, tts_device=args.tts_device,
                        tts_dtype=args.tts_dtype)
-    agent.setup_tts()
+    agent.setup_tts(tts_engine=args.tts_engine)
 
     if args.voice_loop:
         agent.run_voice_loop(stt_backend=args.stt_backend, stt_model=args.stt_model)
