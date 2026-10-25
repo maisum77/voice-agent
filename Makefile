@@ -2,9 +2,11 @@ PY      := .venv/bin/python
 PORT    ?= 8081
 TEACHER := models/teacher/Qwen3.5-9B-4bit
 MLXBASE := models/llm/qwen35_08b_mlx_bf16
+AGENTROUTER_BASE_URL ?= https://agentrouter.org/v1
+AGENTROUTER_MODEL ?= qwen-plus
 
 .DEFAULT_GOAL := help
-.PHONY: help fetch data clean persona teacher annotate gate flatten train eval all smoke test clean-models
+.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -45,6 +47,16 @@ review: ## show the annotated samples for review
 annotate: ## run the teacher over the dataset
 	$(PY) tools/annotate_emotion.py \
 	  --backend openai --model $(TEACHER) \
+	  --in data/base/train.clean.jsonl \
+	  --affects frustrated,delighted
+
+annotate-agentrouter: ## run annotation through an AgentRouter OpenAI-compatible model
+	@test -n "$$AGENTROUTER_API_KEY" || (echo "Set AGENTROUTER_API_KEY first" >&2; exit 1)
+	$(PY) tools/annotate_emotion.py \
+	  --backend openai \
+	  --base-url "$(AGENTROUTER_BASE_URL)" \
+	  --model "$(AGENTROUTER_MODEL)" \
+	  --api-key "$$AGENTROUTER_API_KEY" \
 	  --in data/base/train.clean.jsonl \
 	  --affects frustrated,delighted
 

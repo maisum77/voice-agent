@@ -184,6 +184,44 @@ python3 -m venv .venv --system-site-packages
     baseline=models/llm/agents3_lora,emotion=models/llm/agents3_emotion_adapter/adapter
 ```
 
+### Use another Qwen model through AgentRouter
+
+AgentRouter exposes an OpenAI-compatible `/v1/chat/completions` endpoint. The
+annotator can therefore use any model ID shown in the AgentRouter console
+without changing the training code. Do not put the API key in this repository
+or commit a `.env` file.
+
+```bash
+export AGENTROUTER_API_KEY='your-key'
+export AGENTROUTER_MODEL='the-model-id-from-the-console'
+
+make annotate-agentrouter
+```
+
+The defaults are `https://agentrouter.org/v1` and `qwen-plus`. Override them
+when the console lists a different endpoint or model:
+
+```bash
+make annotate-agentrouter \
+  AGENTROUTER_BASE_URL='https://agentrouter.org/v1' \
+  AGENTROUTER_MODEL='qwen3-max'
+```
+
+For a one-off run without `make`, use the same OpenAI-compatible settings:
+
+```bash
+.venv/bin/python tools/annotate_emotion.py \
+  --backend openai \
+  --base-url "${AGENTROUTER_BASE_URL:-https://agentrouter.org/v1}" \
+  --model "${AGENTROUTER_MODEL}" \
+  --api-key "${AGENTROUTER_API_KEY}" \
+  --in data/base/train.clean.jsonl
+```
+
+`TEACHER_BASE_URL`, `TEACHER_MODEL`, and `TEACHER_API_KEY` are also supported
+for generic OpenAI-compatible gateways. The local MLX server remains the
+default when these variables are not set.
+
 `make help` lists the same steps as targets.
 
 ### Train on Kaggle, not on a laptop

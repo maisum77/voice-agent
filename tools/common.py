@@ -46,9 +46,14 @@ EMOTION_ADAPTER_DIR = MODELS / "llm" / "agents3_emotion_adapter"
 TEACHER_DIR = MODELS / "teacher" / "Qwen3.5-9B-4bit"
 VOICE_DIR = MODELS / "voice" / "bank"
 
-# Teacher endpoint (mlx_lm server running the 9B).
+# Teacher endpoint (mlx_lm server running the 9B, or any OpenAI-compatible
+# gateway such as AgentRouter).
 TEACHER_BASE_URL = os.environ.get("TEACHER_BASE_URL", "http://127.0.0.1:8081/v1")
 TEACHER_MODEL = os.environ.get("TEACHER_MODEL", "mlx-community/Qwen3.5-9B-4bit")
+TEACHER_API_KEY = os.environ.get(
+    "TEACHER_API_KEY",
+    os.environ.get("AGENTROUTER_API_KEY", os.environ.get("OPENAI_API_KEY", "local")),
+)
 
 # --------------------------------------------------------------------------
 # Tag vocabulary

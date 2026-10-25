@@ -127,7 +127,7 @@ def main() -> int:
 
         def render(text: str, emotion: str):
             clip = bank["clips"].get(emotion) or bank["clips"]["neutral"]
-            max_new_tokens = max(24, min(256, len(text.split()) * 6))
+            max_new_tokens = max(32, min(512, len(text.split()) * 10 + 32))
             wavs, sr = tts.generate_voice_clone(
                 text=text,
                 language="English",
@@ -135,8 +135,8 @@ def main() -> int:
                 ref_text=clip["ref_text"],
                 max_new_tokens=max_new_tokens,
                 non_streaming_mode=True,
-                do_sample=True,
-                temperature=0.7,
+                do_sample=False,
+                temperature=0.5,
                 repetition_penalty=1.05,
             )
             audio = np.asarray(wavs[0], dtype="float32")

@@ -126,7 +126,7 @@ class VoiceAgent:
     # ------------------------------------------------------------------ #
     # Core loop: text -> guarded, segmented reply
     # ------------------------------------------------------------------ #
-    def reply(self, user_text: str, max_new_tokens: int = 110) -> dict:
+    def reply(self, user_text: str, max_new_tokens: int = 160) -> dict:
         """Generate a guarded, segmented reply for a user turn.
 
         Returns a dict the OS can consume:

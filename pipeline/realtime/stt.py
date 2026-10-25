@@ -15,20 +15,8 @@ def _to_16k(audio: np.ndarray, sr: int) -> np.ndarray:
         import librosa
 
         return librosa.resample(audio, orig_sr=sr, target_sr=16000).astype("float32")
-    except Exception:
-        return audio
-
-
-def _normalize_audio(audio: np.ndarray) -> np.ndarray:
-    audio = np.asarray(audio, dtype=np.float32).reshape(-1)
-    if audio.size == 0:
-        return audio
-    audio = audio - np.mean(audio)
-    peak = float(np.max(np.abs(audio)))
-    if peak > 1e-6:
-        gain = min(10.0, 0.95 / peak)
-        audio = audio * gain
-    return np.clip(audio, -1.0, 1.0).astype("float32")
+    except Exception as exc:
+        raise RuntimeError(f"mandatory resample {sr} -> 16000 failed: {exc}") from exc
 
 
 class STTBackend:
@@ -37,7 +25,7 @@ class STTBackend:
 
 
 class PyWhisperCppSTT(STTBackend):
-    def __init__(self, model: str = "tiny", language: str = "en"):
+    def __init__(self, model: str = "base", language: str = "en"):
         from pywhispercpp.model import Model
 
         self.model = Model(model)
@@ -50,19 +38,19 @@ class PyWhisperCppSTT(STTBackend):
 
 
 class FasterWhisperSTT(STTBackend):
-    def __init__(self, model: str = "tiny", device: str = "cpu", compute_type: str = "int8"):
+    def __init__(self, model: str = "distil-small.en", device: str = "cpu", compute_type: str = "int8"):
         from faster_whisper import WhisperModel
 
         self.model = WhisperModel(model, device=device, compute_type=compute_type)
 
     def transcribe(self, audio, sr=16000):
-        audio = _normalize_audio(_to_16k(audio, sr))
-        segs, _ = self.model.transcribe(audio, language="en", beam_size=5, vad_filter=True, condition_on_previous_text=False, temperature=0.0)
+        audio = _to_16k(audio, sr)
+        segs, _ = self.model.transcribe(audio, language="en", beam_size=1, vad_filter=True, condition_on_previous_text=False, temperature=0.0)
         return " ".join(s.text for s in segs).strip()
 
 
 class OpenAIWhisperSTT(STTBackend):
-    def __init__(self, model: str = "tiny", device: str = "cpu"):
+    def __init__(self, model: str = "base", device: str = "cpu"):
         import whisper
 
         self.model = whisper.load_model(model, device=device)
@@ -73,7 +61,7 @@ class OpenAIWhisperSTT(STTBackend):
         return (res.get("text") or "").strip()
 
 
-def make_stt(backend: str = "auto", model: str = "tiny", device: str = "cpu"):
+def make_stt(backend: str = "auto", model: str = "base", device: str = "cpu"):
     backend = (backend or "auto").lower()
     if backend == "pywhispercpp":
         try:

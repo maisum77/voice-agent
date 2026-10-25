@@ -33,7 +33,7 @@ def main() -> int:
     ap.add_argument("--vad-threshold", type=float, default=0.5)
     ap.add_argument("--silence-ms", type=int, default=700)
     ap.add_argument("--min-utterance-ms", type=int, default=500)
-    ap.add_argument("--max-utterance-ms", type=int, default=4000)
+    ap.add_argument("--max-utterance-ms", type=int, default=12000)
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--input-device", type=int, default=None)
     ap.add_argument("--output-device", type=int, default=None)

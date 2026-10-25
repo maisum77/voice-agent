@@ -57,6 +57,7 @@ from common import (  # noqa: E402
     DELIVERY_EMOTIONS,
     NONVERBALS,
     TEACHER_BASE_URL,
+    TEACHER_API_KEY,
     TEACHER_MODEL,
     load_persona,
     read_jsonl,
@@ -708,7 +709,12 @@ def main() -> int:
         default=None,
         help="cheaper model for the two label-vote calls (default: same as --model)",
     )
-    ap.add_argument("--api-key", default=None)
+    ap.add_argument(
+        "--api-key",
+        default=TEACHER_API_KEY,
+        help="API key for the OpenAI-compatible endpoint. Prefer TEACHER_API_KEY "
+        "or AGENTROUTER_API_KEY instead of putting it in shell history.",
+    )
     ap.add_argument("--device", default="auto")
     ap.add_argument(
         "--quantization",

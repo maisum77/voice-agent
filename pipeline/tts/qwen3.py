@@ -141,8 +141,8 @@ class Qwen3TorchEngine(TTSEngine):
     name = "qwen3-torch"
 
     def __init__(self, model_path: Path, device: str = "cpu", dtype: str = "float32",
-                 temperature: float = 0.7, max_tokens_per_word: int = 6,
-                 max_new_tokens_cap: int = 256, do_sample: bool = True):
+                 temperature: float = 0.5, max_tokens_per_word: int = 10,
+                 max_new_tokens_cap: int = 512, do_sample: bool = False):
         import torch
         from qwen_tts import Qwen3TTSModel
 
@@ -161,12 +161,12 @@ class Qwen3TorchEngine(TTSEngine):
         )
 
     def synth(self, text, ref_audio, ref_text):
-        # Bound generation length: ~6 codec tokens per word at 12 Hz,
+        # Bound generation length: ~10 codec tokens per word at 12 Hz,
         # capped to prevent runaway output. Default 2048 is far too high.
         # Full-text (non-streaming) mode is required for intelligible ICL
         # cloning; the streaming-simulation default misaligns ref/text.
-        max_new_tokens = max(24, min(self.max_new_tokens_cap,
-                                     len(text.split()) * self.max_tokens_per_word))
+        max_new_tokens = max(32, min(self.max_new_tokens_cap,
+                                     len(text.split()) * self.max_tokens_per_word + 32))
         wavs, sr = self.model.generate_voice_clone(
             text=text,
             language="English",
