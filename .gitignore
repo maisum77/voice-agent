@@ -1,5 +1,6 @@
 # Model weights and archives (large, downloaded or derived)
 models/
+llama.cpp/
 *.zip
 *.safetensors
 *.npz
@@ -26,6 +27,9 @@ bench/audio/saycache/
 bench/e2e/
 bench/e2e-barge/
 bench/e2e-smoke/
+bench/llm_latency/
+bench/serious_gate/
+bench/truncation_gate/
 *.log
 
 # macOS

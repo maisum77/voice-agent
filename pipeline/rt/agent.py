@@ -65,7 +65,7 @@ def build_pipeline(
     head=None,
     tail=None,
     brain_base_url: str = "http://127.0.0.1:8080/v1",
-    brain_model: str = "qwen35-2b-emotion",
+    brain_model: str = "qwen35-08b-emotion",
     system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     bank_dir: Path | None = None,
     tts=None,
@@ -85,7 +85,21 @@ def build_pipeline(
     tts = tts if tts is not None else NeuttsAirService(bank_dir=bank_dir)
     stt = stt if stt is not None else MoonshineSTT()
     if llm is None:
-        llm = OpenAILLMService(api_key="local", base_url=brain_base_url, model=brain_model)
+        # The sampling contract lives here: llama.cpp has no server-side
+        # --stop in the pinned build, and the plan's 160-token /
+        # double-newline stop (HF-10) must survive whichever brain serves
+        # the socket (llama-server on the target, mlx_lm on the dev box).
+        llm = OpenAILLMService(
+            api_key="local",
+            base_url=brain_base_url,
+            model=brain_model,
+            settings=OpenAILLMService.Settings(
+                temperature=0.7,
+                top_p=0.9,
+                max_tokens=160,
+                extra={"stop": ["\n\n"]},
+            ),
+        )
     guard = EmotionGuardProcessor()
 
     context = LLMContext(messages=[{"role": "system", "content": system_prompt}])

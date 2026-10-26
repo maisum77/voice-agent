@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""Start llama-server with the plan's runtime flags (appendix B.2).
+"""Start llama-server with the runtime brain and the plan's flags.
 
-    llama-server -m models/<gguf> --port 8080 --host 127.0.0.1 \\
-        -c 4096 -fa on -t $((NPROC-2)) --mlock \\
-        --temp 0.7 --top-p 0.9 -n 160 --stop '\n\n'
+    llama-server -m models/qwen35-08b-emotion-q6_k.gguf --port 8080 \\
+        --host 127.0.0.1 -c 4096 -fa on -t $((NPROC-2)) --mlock \\
+        --temp 0.7 --top-p 0.9 -n 160 --reasoning off \\
+        --alias qwen35-08b-emotion
 
-The GGUF carries the merged emotion LoRA v2 (Qwen3.5-2B Q4_K_M by
-default). Build it per plan chapter 6 / B.1:
+The shipped GGUF is the text-only Qwen3.5-0.8B merged with the v3 adapter
+(persona + emotion tags + tool calls) and quantised to Q6_K. It is built by:
 
-    python tools/extract_text_model.py --src Qwen/Qwen3.5-2B --out models/qwen35-2b-text
-    python tools/train_emotion_lora.py --student 2b --data data/v4/train.jsonl
-    # merge_and_unload, then:
-    llama.cpp/convert_hf_to_gguf.py models/qwen35-2b-text-merged \\
-        --outfile models/qwen35-2b-emotion-q4_k_m.gguf --outtype q4_k_m
+    python tools/merge_brain.py
+    python llama.cpp/convert_hf_to_gguf.py models/llm/agents3_text_merged_v3 \\
+        --outfile models/qwen35-08b-emotion-f16.gguf --outtype f16
+    llama.cpp/build/bin/llama-quantize models/qwen35-08b-emotion-f16.gguf \\
+        models/qwen35-08b-emotion-q6_k.gguf Q6_K
+
+Q6_K, not the plan's Q4_K_M: at 0.8B the 4-bit quantisation is audible in
+the tags themselves (5/8 emotion tags matched the unquantised model, vs
+7/8 for Q6_K; 601 MB still fits the 1.3 GB 2B-Q4 budget). The 2B scale-up
+keeps the plan's Q4_K_M target.
+
+llama-server has no server-side ``--stop`` in this build; the double-newline
+stop (plan HF-10) is sent by the client, and the GGUF's own EOS
+(``<|im_end|>``) still ends the turn. Thinking is off because the voice loop
+consumes ``message.content`` directly.
 
 Usage:
     python tools/serve_llm.py                       # run llama-server
@@ -30,16 +41,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-DEFAULT_GGUF = ROOT / "models/qwen35-2b-emotion-q4_k_m.gguf"
+DEFAULT_GGUF = ROOT / "models/qwen35-08b-emotion-q6_k.gguf"
+DEFAULT_ALIAS = "qwen35-08b-emotion"
 
 
 def find_llama_server() -> str | None:
     exe = shutil.which("llama-server")
     if exe:
         return exe
-    local = ROOT / "llama.cpp" / "llama-server"
-    if local.exists() and os.access(str(local), os.X_OK):
-        return str(local)
+    for candidate in (
+        ROOT / "llama.cpp/build/bin/llama-server",
+        ROOT / "llama.cpp/llama-server",
+    ):
+        if candidate.exists() and os.access(str(candidate), os.X_OK):
+            return str(candidate)
     return None
 
 
@@ -60,8 +75,10 @@ def build_command(args: argparse.Namespace, binpath: str) -> list[str]:
         "--temp", str(args.temperature),
         "--top-p", str(args.top_p),
         "-n", str(args.max_tokens),
-        "--stop", "\n\n",
+        "--alias", args.alias,
     ]
+    if args.reasoning != "auto":
+        cmd += ["--reasoning", args.reasoning]
     return cmd
 
 
@@ -75,21 +92,33 @@ def main() -> int:
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--top-p", type=float, default=0.9)
     ap.add_argument("--max-tokens", type=int, default=160,
-                    help="160 with the double-newline stop (plan HF-10)")
-    ap.add_argument("--no-mlock", dest="mlock", action="store_true",
-                    help="disable --mlock (e.g. low-RAM trial boots)")
+                    help="160 with the client-side double-newline stop (plan HF-10)")
+    ap.add_argument("--alias", default=DEFAULT_ALIAS)
+    ap.add_argument("--reasoning", choices=("on", "off", "auto"), default="off",
+                    help="off keeps the reply in message.content (voice loop)")
+    ap.add_argument("--mlock", action=argparse.BooleanOptionalAction, default=None,
+                    help="pin weights; default on Linux (target), off on macOS")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
+    if args.mlock is None:
+        args.mlock = sys.platform.startswith("linux")
+
     if not args.gguf.exists():
         print(f"error: GGUF missing: {args.gguf}\n"
-              f"  build it per plan B.1 (extract, train, merge, convert) or point "
-              f"--gguf at another brain (0.8B fallback, 4B upgrade).", file=sys.stderr)
+              f"  build it with tools/merge_brain.py + llama.cpp conversion, or "
+              f"point --gguf at another brain (0.8B fallback, 2B scale-up).",
+              file=sys.stderr)
         return 1
     binpath = find_llama_server()
     if binpath is None:
-        print("error: llama-server binary not found. Build llama.cpp and put "
-              "the binary on PATH or at llama.cpp/llama-server.", file=sys.stderr)
+        print("error: llama-server binary not found. Build llama.cpp (pin v0.7.0):\n"
+              "    git clone --depth 1 --branch v0.7.0 "
+              "https://github.com/ggml-org/llama.cpp.git llama.cpp\n"
+              "    cmake -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release "
+              "-DLLAMA_CURL=OFF -DGGML_METAL=ON\n"
+              "    cmake --build llama.cpp/build --config Release -j $(nproc)",
+              file=sys.stderr)
         return 1
 
     cmd = build_command(args, binpath)

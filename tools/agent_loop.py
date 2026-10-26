@@ -7,7 +7,7 @@ pinned Moonshine base STT, an OpenAI-compatible local brain, the
 streaming serious-mode guard and the phase-4 NeuTTS Air voice. The
 synthetic bench mic becomes pipecat's LocalAudioTransport (PyAudio).
 
-    make serve-mlx               # dev box brain (another shell)
+    make serve-llm               # llama-server with the shipped GGUF
     make agent                   # or: .venv/bin/python tools/agent_loop.py
     .venv/bin/python tools/agent_loop.py --mic 2 --speaker 3
     .venv/bin/python tools/agent_loop.py --list-devices
@@ -17,8 +17,8 @@ unreachable brain, a wrong device index or an interrupted start raises
 with the fix in the message, never a silent half-session.
 
 Dev-box note (README deltas): the brain behind --brain-url is whatever is
-serving it - here mlx_lm on the merged dev checkpoint; the phase-6 GGUF in
-llama-server re-gates these numbers on the Linux target in phase 7.
+serving it - here llama-server with the Q6_K GGUF (mlx_lm remains the
+development fallback); the phase-7 Linux acceptance re-gates the numbers.
 """
 from __future__ import annotations
 
@@ -99,8 +99,8 @@ def health_check(base_url: str, want: str) -> str:
         raise RuntimeError(
             f"brain not reachable at {base_url} ({exc.__class__.__name__}: {exc})"
             "\nstart it with:"
-            "\n    make serve-mlx    # dev box: mlx_lm serving the merged brain"
-            "\n    make serve-llm    # target: llama-server with the phase-6 GGUF"
+            "\n    make serve-llm    # llama-server with the shipped Q6_K GGUF"
+            "\n    make serve-mlx    # dev fallback: mlx_lm on the merged checkpoint"
         ) from exc
     if want == "auto":
         if not ids:

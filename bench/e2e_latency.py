@@ -14,13 +14,13 @@ synthetic mic in wall-time cadence, and scores the chapter-9 events:
                     re-gates on the Linux target in the phase-7 loopback.
 
 Dev-box honesty (README deltas): the brain behind the endpoint is
-whatever is serving --brain-url (here: mlx_lm on the merged dev brain;
-target: the phase-6 GGUF in llama-server), and injection is synthetic
-rather than the phase-1 loopback.
+whatever is serving --brain-url (default: llama-server with the phase-6
+Q6_K GGUF; dev fallback: mlx_lm on the merged checkpoint), and injection
+is synthetic rather than the phase-1 loopback.
 
     .venv/bin/python bench/e2e_latency.py --turns 6
     .venv/bin/python bench/e2e_latency.py --turns 6 --barge --barge-turn 3
-    make e2e        # brain must already be up: make serve-mlx
+    make e2e        # brain must already be up: make serve-llm
 """
 from __future__ import annotations
 
@@ -56,8 +56,8 @@ def health_check(base_url: str) -> str:
         raise RuntimeError(
             f"brain not reachable at {base_url} ({exc.__class__.__name__}: {exc})"
             "\nstart it with:"
-            "\n    make serve-mlx    # dev box: mlx_lm serving the merged brain"
-            "\n    make serve-llm    # target: llama-server with the phase-6 GGUF"
+            "\n    make serve-llm    # llama-server with the shipped Q6_K GGUF"
+            "\n    make serve-mlx    # dev fallback: mlx_lm on the merged checkpoint"
         ) from exc
     return ids[0] if ids else "default"
 
@@ -117,8 +117,13 @@ class TurnTracker:
     and the record still closes "answered".
     """
 
-    SETTLE_SLACK = 0.65      # reply_end + quiet before a record closes (> the
-                             # pipecat reply_end->first-audio lag, ~0.3-0.5 s)
+    SETTLE_SLACK = 2.00      # reply_end + quiet before a record closes. Must
+                             # cover the real reply_end -> first-audio lag:
+                             # with the fast llama-server brain the TTS leg
+                             # is entered at reply_end and its first chunk
+                             # lands ~1.1-1.4 s later (measured on this box),
+                             # so the old 0.65 s closed the record before the
+                             # playback_start it was waiting for.
     ONSET_BURST_GAP = 0.50   # a farther onset starts a new speech burst
     PLAYING_TOL = 0.80       # max audio-row gap of an actively playing reply
     BARGE_CONFIRM = 2.50     # an armed record unresolved this long closes

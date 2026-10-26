@@ -317,8 +317,9 @@ The rebuild lands in phases, each with a measured exit gate:
 - **Phase 2** — STT swap: `MoonshineSTT` (ONNX base) is the primary transcriber,
   faster-whisper `distil-small.en` int8 is the fallback tier, both behind
   `make_stt()`. Weights: `make fetch TARGETS=moonshine_base,stt_distil`.
-- **Phase 3** — llama-server behind the loop (Qwen3.5-2B Q4_K_M, six-turn ring
-  buffer) replaces in-process transformers.
+- **Phase 3** — the streaming brain moves behind an OpenAI-compatible
+  llama-server client (six-turn ring buffer, no summarising); the shipped
+  phase-6 GGUF is the brain that serves it.
 - **Phase 4** — NeuTTS Air replaces the codec engine, cloning the emotion bank:
   Q4 GGUF backbone + decode-only ONNX codec (`make tts-fetch`), bank ref codes
   pre-encoded once with `make voice-codes`, engine behind `EmotionTTS` via
@@ -345,20 +346,51 @@ The rebuild lands in phases, each with a measured exit gate:
   endpoint + the streaming serious-mode guard + the phase-4 NeuTTS voice.
   `tools/agent_loop.py` runs it live on a real mic/speaker
   (`make agent`, PyAudio devices via `--mic/--speaker`,
-  `--list-devices`); the brain must already be up (`make serve-mlx`).
+  `--list-devices`); the brain must already be up (`make serve-llm`).
   Gate (`bench/e2e_latency.py`, 6 scripted prompts, wall-time cadence):
-  e2e (vad_end → playback) p50 0.86 s / p95 1.01 s, budget p95 ≤ 2.5 s
-  PASS; with a blocked `--barge` run 0.94 s into a playing reply the stop
-  signal dispatched 0.000 s after the speech onset (budget ≤ 0.30 s) and
-  aborted 2.81 s of still-queued reply audio in the push model.
+  e2e (vad_end → playback) p50 0.71 s / p95 0.80 s, budget p95 ≤ 2.5 s
+  PASS on the phase-6 GGUF brain (the phase-5 landing run on mlx_lm
+  measured p50 0.86 s / p95 1.01 s); with a blocked `--barge` run 0.93 s
+  into a playing reply the stop signal dispatched 0.000 s after the speech
+  onset (budget ≤ 0.30 s) and aborted 2.82 s of still-queued reply audio
+  in the push model.
   Dev-box deltas re-gated on the Linux target in phase 7: the brain is the
-  merged dev checkpoint behind `mlx_lm` (the phase-6 GGUF in
-  llama-server is the target brain), prompts are injected via `say`
+  shipped Q6_K GGUF in llama-server (`make serve-llm`; mlx_lm on the merged
+  checkpoint remains the dev fallback), prompts are injected via `say`
   synthesis rather than the phase-1 loopback, and the audio number is the
   push-model output boundary - the physical speaker/headset loopback
   measures the true audible-stop tail. Stage rows: stt ~0.0 s, LLM first
-  token 0.20-0.36 s, reply_end → first audio ~0.3-0.5 s. Gate: `make e2e`
-  and `make e2e BARGE=1`.
+  token 0.07-0.18 s, first sentence → first audio 0.42-0.61 s (the 0.45 s
+  TTS budget is target-box; the Linux phase-7 box re-gates it). Gate:
+  `make e2e` and `make e2e BARGE=1`.
+- **Phase 6** — the brain ships as a quantised GGUF in llama-server.
+  `tools/merge_brain.py` folds the trained v3 adapter into the text-only
+  Qwen3.5-0.8B checkpoint with structural assertions (96 LoRA modules /
+  192 tensors attached, non-zero merge delta) and writes a provenance
+  report; the merged checkpoint converts to F16 GGUF, which matches the HF
+  model exactly (top-1 equal, top-5/10 full overlap, cosine 0.9999918,
+  NMSE 1.7e-5). The shipped artefact is Q6_K (601 MB), not the plan's
+  Q4_K_M: at 0.8B the 4-bit file changed the delivery tags themselves
+  (5/8 tags matched the unquantised model, and a boot-failure turn moved
+  from `focused` to `serious`), while Q6_K held 7/8 and clears the logits
+  gate (cosine 0.9985, NMSE 3.1e-3, top-5 5/5; Q4_K_M: 0.9844 / 3.2e-2 /
+  4/5). The 2B LoRA-v2 scale-up keeps Q4_K_M as its target.
+  llama.cpp is pinned to v0.7.0 (commit `620d222`, Metal build);
+  `tools/serve_llm.py` serves `qwen35-08b-emotion` on :8080 with
+  temperature 0.7 / top-p 0.9 / 160 tokens, `--reasoning off` so replies
+  stay in `message.content`, and `--mlock` on Linux (off on macOS). The
+  pinned llama-server has no server-side `--stop`, so the plan's
+  double-newline stop is sent by the client from `pipeline/rt/agent.py`.
+  Gates: six-turn prefill → first token p50 0.019 s / p95 0.021 s (budget
+  0.60 s, 20 scored runs after 2 warm-ups); 47/47 serious probes stay
+  `[emotion:serious]` through the streaming guard (invented labels such
+  as `fear` are now rewritten instead of dropped); 200/200 generations at
+  the 160-token budget reached the segmenter with no partial tag, all
+  `finish_reason=stop`; GGUF parity PASS. Targets: `make merge-brain`,
+  `make gguf-parity`, `make llm-latency`, `make serious-gate`,
+  `make truncation-gate`, `make serve-llm`. The 2B Kaggle LoRA-v2 retrain
+  is a separate scale-up (larger annotated corpus + Kaggle time) and is
+  not part of this 0.8B ship.
 
 Gates, not opinions: `make stt-wer` (WER <= 8% and finalise p95 <= 0.4 s on the
 50-utterance set, scored with Moonshine base locally at 3.5 WER / 67 ms p95),

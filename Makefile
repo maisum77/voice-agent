@@ -6,7 +6,7 @@ AGENTROUTER_BASE_URL ?= https://agentrouter.org/v1
 AGENTROUTER_MODEL ?= qwen-plus
 
 .DEFAULT_GOAL := help
-.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup tts-fetch voice-codes audition serve-mlx e2e
+.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup tts-fetch voice-codes audition serve-llm serve-mlx e2e agent merge-brain gguf-parity llm-latency serious-gate truncation-gate
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -38,13 +38,28 @@ voice-codes: ## pre-encode the voice bank's ref codes (run once per bank)
 audition: ## phase-4 gate: render replies, round-trip WER / truncation / first chunk
 	$(PY) bench/audition.py --engine neutts --skip-reply
 
-serve-llm: ## start llama-server with the phase-3 flags (appendix B.2)
+serve-llm: ## phase-6 brain: llama-server with the shipped Q6_K GGUF (primary)
 	$(PY) tools/serve_llm.py
 
-serve-mlx: ## dev box: serve the merged brain with mlx_lm on :8080
+serve-mlx: ## dev fallback: serve the merged checkpoint with mlx_lm on :8080
 	$(PY) -m mlx_lm server --model models/llm/agents3_merged --port 8080 \
 	  --host 127.0.0.1 --prompt-cache-size 0 \
 	  --chat-template-args '{"enable_thinking":false}'
+
+merge-brain: ## merge the v3 adapter into the text-only base (GGUF input)
+	$(PY) tools/merge_brain.py
+
+gguf-parity: ## phase-6 gate: shipped quant logits vs the F16 conversion
+	$(PY) bench/gguf_parity.py
+
+llm-latency: ## phase-6 gate: six-turn prefill -> first token p95 <= 0.6 s
+	$(PY) bench/llm_latency.py --runs 20 --out bench/llm_latency/report.json
+
+serious-gate: ## phase-6 gate: every serious probe stays serious through the guard
+	$(PY) bench/serious_gate.py --out bench/serious_gate/report.json
+
+truncation-gate: ## phase-6 gate: 200 generations, no partial tag reaches the segmenter
+	$(PY) bench/truncation_gate.py --out bench/truncation_gate/report.json
 
 e2e: ## phase-5 gate: e2e p95 <= 2.5 s (pass BARGE=1 to test barge-in)
 	$(PY) bench/e2e_latency.py --turns 6 $(if $(BARGE),--barge --barge-turn 3,)

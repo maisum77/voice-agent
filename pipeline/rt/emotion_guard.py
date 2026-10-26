@@ -30,6 +30,7 @@ from pipeline.tts.segmenter import DELIVERY_EMOTIONS, NONVERBALS
 _TAG_TAIL_RE = re.compile(r"\[[A-Za-z0-9_:]{1,64}$")
 _TAG_CLOSED_RE = re.compile(r"\[[A-Za-z0-9_:]{0,64}\]")
 _EMOTION_TAG_RE = re.compile(r"\[emotion:([A-Za-z_]+)\]")
+_ANY_EMOTION_TAG_RE = re.compile(r"\[emotion:[A-Za-z_]+\]")
 _NONVERBAL_TAG_RE = re.compile(r"\[(%s)\]" % "|".join(NONVERBALS))
 
 
@@ -75,12 +76,10 @@ class EmotionGuardProcessor(FrameProcessor):
         # phase-0 enforce() contract, streamed per frame).
         if self._state.serious:
             buf = _NONVERBAL_TAG_RE.sub("", buf)
-            buf = _EMOTION_TAG_RE.sub(
-                lambda m: "[emotion:serious]"
-                if m.group(1) in DELIVERY_EMOTIONS
-                else "",
-                buf,
-            )
+            # Every emotion tag, in-vocabulary or not, becomes serious: the
+            # model does sometimes invent a sixth label ("fear") on a
+            # data-loss turn, and dropping it would leave the TTS to guess.
+            buf = _ANY_EMOTION_TAG_RE.sub("[emotion:serious]", buf)
 
         # Unknown emotions out: no bank ref exists for them.
         buf = _EMOTION_TAG_RE.sub(
