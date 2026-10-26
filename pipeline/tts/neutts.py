@@ -182,13 +182,22 @@ class NeuTtsAirEngine(TTSEngine):
         return arr
 
     # -- synthesis -------------------------------------------------------
+    def _acquire(self) -> None:
+        """Take the engine lock, bounded: a wedged stream fails loud (D5)."""
+        if not self._lock.acquire(timeout=30.0):
+            raise RuntimeError(
+                "NeuTTS engine lock unavailable for 30 s: an earlier stream "
+                "never released it (the segment pump must close on stop)"
+            )
+
     def synth(self, text: str, ref_audio, ref_text: str) -> tuple[np.ndarray, int]:
         text = (text or "").strip()
         if not text:
             raise RuntimeError("NeuTTS asked to synthesise empty text")
         codes = self._load_codes(ref_audio)
         wavs: list[np.ndarray] = []
-        with self._lock:
+        self._acquire()
+        try:
             for part in speech_chunks(text):
                 wav = self._model.infer(
                     text=part,
@@ -198,6 +207,8 @@ class NeuTtsAirEngine(TTSEngine):
                     top_k=self.top_k,
                 )
                 wavs.append(np.asarray(wav, dtype=np.float32).reshape(-1))
+        finally:
+            self._lock.release()
         audio = np.concatenate(wavs)
         if audio.size == 0 or not np.isfinite(audio).all():
             raise RuntimeError("NeuTTS produced empty or non-finite audio")
@@ -209,7 +220,8 @@ class NeuTtsAirEngine(TTSEngine):
         if not text:
             raise RuntimeError("NeuTTS asked to synthesise empty text")
         codes = self._load_codes(ref_audio)
-        with self._lock:
+        self._acquire()
+        try:
             for part in speech_chunks(text):
                 silent_run = 0
                 emitted = 0
@@ -241,6 +253,10 @@ class NeuTtsAirEngine(TTSEngine):
                         silent_run = 0
                     emitted += 1
                     yield audio
+        finally:
+            # Every exit path (exhaustion, close, GeneratorExit from the
+            # pump's stop close) must release the engine lock.
+            self._lock.release()
 
     def close(self) -> None:
         self._codes.clear()

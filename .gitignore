@@ -22,6 +22,10 @@ bench/stt_wer/
 bench/audition/
 bench/audio/*.aiff
 bench/audition/*.wav
+bench/audio/saycache/
+bench/e2e/
+bench/e2e-barge/
+bench/e2e-smoke/
 *.log
 
 # macOS

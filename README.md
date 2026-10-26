@@ -338,6 +338,27 @@ The rebuild lands in phases, each with a measured exit gate:
   (budget 0.45 s is a target-box number; the Linux Phase-7 box clears it).
   Residual WER is scorer-side (STT hears "fstab" as "F-stab"). Gate:
   `make audition`.
+- **Phase 5** — the loop moves to pipecat: `pipeline/rt/agent.py` assembles
+  Silero VAD (0.2 s stop window) + Smart Turn v3 (incomplete utterances are
+  held, so ending the sentence is no longer the trigger) + pinned
+  Moonshine base STT + the local brain behind an OpenAI-compatible
+  endpoint + the streaming serious-mode guard + the phase-4 NeuTTS voice.
+  `tools/agent_loop.py` runs it live on a real mic/speaker
+  (`make agent`, PyAudio devices via `--mic/--speaker`,
+  `--list-devices`); the brain must already be up (`make serve-mlx`).
+  Gate (`bench/e2e_latency.py`, 6 scripted prompts, wall-time cadence):
+  e2e (vad_end → playback) p50 0.86 s / p95 1.01 s, budget p95 ≤ 2.5 s
+  PASS; with a blocked `--barge` run 0.94 s into a playing reply the stop
+  signal dispatched 0.000 s after the speech onset (budget ≤ 0.30 s) and
+  aborted 2.81 s of still-queued reply audio in the push model.
+  Dev-box deltas re-gated on the Linux target in phase 7: the brain is the
+  merged dev checkpoint behind `mlx_lm` (the phase-6 GGUF in
+  llama-server is the target brain), prompts are injected via `say`
+  synthesis rather than the phase-1 loopback, and the audio number is the
+  push-model output boundary - the physical speaker/headset loopback
+  measures the true audible-stop tail. Stage rows: stt ~0.0 s, LLM first
+  token 0.20-0.36 s, reply_end → first audio ~0.3-0.5 s. Gate: `make e2e`
+  and `make e2e BARGE=1`.
 
 Gates, not opinions: `make stt-wer` (WER <= 8% and finalise p95 <= 0.4 s on the
 50-utterance set, scored with Moonshine base locally at 3.5 WER / 67 ms p95),

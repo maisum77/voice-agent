@@ -6,7 +6,7 @@ AGENTROUTER_BASE_URL ?= https://agentrouter.org/v1
 AGENTROUTER_MODEL ?= qwen-plus
 
 .DEFAULT_GOAL := help
-.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup tts-fetch voice-codes audition
+.PHONY: help fetch data clean persona teacher annotate annotate-agentrouter gate flatten train eval all smoke test clean-models stt-wer loopback aec-setup tts-fetch voice-codes audition serve-mlx e2e
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -40,6 +40,17 @@ audition: ## phase-4 gate: render replies, round-trip WER / truncation / first c
 
 serve-llm: ## start llama-server with the phase-3 flags (appendix B.2)
 	$(PY) tools/serve_llm.py
+
+serve-mlx: ## dev box: serve the merged brain with mlx_lm on :8080
+	$(PY) -m mlx_lm server --model models/llm/agents3_merged --port 8080 \
+	  --host 127.0.0.1 --prompt-cache-size 0 \
+	  --chat-template-args '{"enable_thinking":false}'
+
+e2e: ## phase-5 gate: e2e p95 <= 2.5 s (pass BARGE=1 to test barge-in)
+	$(PY) bench/e2e_latency.py --turns 6 $(if $(BARGE),--barge --barge-turn 3,)
+
+agent: ## live loop: real mic + speaker over the phase-5 pipeline (needs the brain up)
+	$(PY) tools/agent_loop.py
 
 data: ## unify the three dataset sources and split them
 	$(PY) tools/load_dataset.py
