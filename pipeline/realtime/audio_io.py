@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 from typing import Callable, Optional
 
 import numpy as np
@@ -14,12 +15,21 @@ except Exception:  # pragma: no cover - optional dependency
 
 
 class AudioPlayer:
-    """Streaming playback queue. Chunks are played in order; clear() drops them."""
+    """Streaming playback queue. Chunks are played in order; clear() drops them.
 
-    def __init__(self, sample_rate: int = 24000, block_size: int = 1024, gain: float = 1.5, device=None):
+    Gain lives in the callback, not in ``play``: ducking a reply that is
+    already queued must take effect on the next audio block, not the next
+    reply. ``clear(fade_ms=...)`` ramps the current block to silence so a
+    barge-in cuts without a click.
+    """
+
+    def __init__(self, sample_rate: int = 24000, block_size: int = 1024, gain: float = 1.5,
+                 device=None, duck_factor: float = 0.4):
         self.sample_rate = int(sample_rate)
         self.block_size = int(block_size)
+        self.base_gain = float(gain)
         self.gain = float(gain)
+        self.duck_factor = float(duck_factor)
         self.device = device
         self._q: "queue.Queue[np.ndarray]" = queue.Queue()
         self._current: Optional[np.ndarray] = None
@@ -27,10 +37,20 @@ class AudioPlayer:
         self._stream = None
         self._lock = threading.Lock()
         self._playing = False
+        # Self-audio window (P0 fix). ``is_playing`` used to be recomputed per
+        # callback as ``filled > 0``, so it flickered off during the synthesis
+        # gap between two streamed TTS segments - exactly when the mic still
+        # heard the tail of the last segment. The voice loop then treated our
+        # own voice as user speech and cut the reply after a single word.
+        # The window now stays open from queue time through the drain tail.
+        self.self_audio_grace_s = 0.30
+        self._queued_samples = 0
+        self._self_audio_until = 0.0
 
     def _callback(self, outdata, frames, time_info, status):
         out = np.zeros((frames, 1), dtype=np.float32)
         filled = 0
+        gain = self.gain
         while filled < frames:
             if self._current is None or self._pos >= len(self._current):
                 try:
@@ -43,13 +63,46 @@ class AudioPlayer:
             out[filled:filled + take, 0] = self._current[self._pos:self._pos + take]
             self._pos += take
             filled += take
+        if gain != 1.0:
+            np.tanh(out * gain, out=out)
         outdata[:] = out
         self._playing = filled > 0
+        # Track played bytes so the self-audio window matches the drain:
+        # ``_queued_samples`` counts everything queued and not yet played
+        # (including the block being played), so while audio is flowing the
+        # window extends past the drain and covers the underrun gap between
+        # streamed TTS segments plus the echo tail after the speaker stops.
+        if filled:
+            now = time.monotonic()
+            with self._lock:
+                self._queued_samples = max(0, self._queued_samples - filled)
+                if self._playing:
+                    self._self_audio_until = max(
+                        self._self_audio_until,
+                        now + max(self.self_audio_grace_s,
+                                  self._queued_samples / self.sample_rate),
+                    )
+
+    def duck(self) -> None:
+        """Lower the current playback while a possible backchannel is judged."""
+        self.gain = self.base_gain * self.duck_factor
+
+    def restore(self) -> None:
+        self.gain = self.base_gain
 
     @property
     def is_playing(self) -> bool:
+        """True while audio is flowing AND until the drain tail has decayed.
+
+        The sticky tail keeps the voice loop's echo protection alive during
+        the synthesis gap between two streamed segments; a per-callback
+        ``filled > 0`` flag flickers off exactly there and used to cut the
+        reply after a single word.
+        """
         with self._lock:
-            return self._playing
+            if self._playing:
+                return True
+            return time.monotonic() < self._self_audio_until
 
     def start(self) -> None:
         if sd is None:
@@ -81,6 +134,8 @@ class AudioPlayer:
             self._current = None
             self._pos = 0
             self._playing = False
+            self._queued_samples = 0
+            self._self_audio_until = 0.0
             while not self._q.empty():
                 try:
                     self._q.get_nowait()
@@ -91,21 +146,51 @@ class AudioPlayer:
         audio = np.asarray(audio, dtype=np.float32).reshape(-1)
         if not audio.size:
             return
-        if self.gain != 1.0:
-            audio = np.tanh(audio * self.gain).astype(np.float32)
         with self._lock:
             self._q.put(audio)
+            self._queued_samples += len(audio)
+            self._self_audio_until = max(
+                self._self_audio_until,
+                time.monotonic() + max(
+                    self.self_audio_grace_s,
+                    self._queued_samples / self.sample_rate,
+                ),
+            )
 
-    def clear(self) -> None:
+    def clear(self, fade_ms: int = 0) -> None:
+        """Drop queued audio now.
+
+        ``fade_ms`` leaves a short ramp of the block that is already playing,
+        so a barge-in is silence rather than a click. The queue is always
+        drained: an interrupted reply must never resume by itself.
+        """
         with self._lock:
             while not self._q.empty():
                 try:
                     self._q.get_nowait()
                 except queue.Empty:
                     break
+            if (
+                fade_ms > 0
+                and self._current is not None
+                and self._pos < len(self._current)
+            ):
+                tail = self._current[self._pos :].copy()
+                fade = min(len(tail), int(self.sample_rate * fade_ms / 1000))
+                if fade > 0:
+                    tail = tail[:fade]
+                    tail *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+                    self._current = tail
+                    self._pos = 0
+                    return
             self._current = None
             self._pos = 0
             self._playing = False
+            # A barge-in cut closes the self-audio window immediately: the
+            # user's own speech must be heard right away, not gated by a tail
+            # window for audio that no longer exists.
+            self._queued_samples = 0
+            self._self_audio_until = 0.0
 
 
 class MicCapture:

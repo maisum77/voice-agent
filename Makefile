@@ -15,6 +15,15 @@ help: ## show this help
 test: ## run the tag vocabulary round-trip tests
 	$(PY) tools/test_tags.py
 
+self-audio-gate: ## P0 gate: replies never cut after one word (underrun echo gate)
+	$(PY) tools/test_self_audio_guard.py
+
+echo-gate: ## live loop gate: the bot must not interrupt itself (pipecat self-echo)
+	$(PY) tools/test_echo_gate.py
+
+backchannel-gate: ## cues gate: active listening offends nothing (policy + mask + filler)
+	$(PY) tools/test_backchannel.py
+
 TARGETS ?= moonshine_base,stt_distil
 
 fetch: ## fetch model weights: make fetch TARGETS=moonshine_base,stt_distil,teacher

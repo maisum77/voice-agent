@@ -170,6 +170,8 @@ async def run(args) -> int:
         system_prompt=args.system_prompt,
         tts=tts,
         stt=stt,
+        echo_gate=args.echo_gate,
+        echo_margin=args.echo_margin,
     )
 
     observers = []
@@ -253,6 +255,11 @@ def main() -> int:
                     help="faster-whisper beam size")
     ap.add_argument("--stt-temperature", type=float, default=0.2,
                     help="faster-whisper temperature")
+    ap.add_argument("--no-echo-gate", dest="echo_gate", action="store_false",
+                    help="Disable the self-echo gate (bot hears itself through the mic)")
+    ap.set_defaults(echo_gate=True)
+    ap.add_argument("--echo-margin", type=float, default=2.4,
+                    help="Mic must beat margin x the bot's own echo level to barge in")
     ap.add_argument("--list-devices", action="store_true")
     ap.add_argument("--verbose", action="store_true",
                     help="print transcripts and replies to the console")

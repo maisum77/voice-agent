@@ -44,6 +44,7 @@ from pipecat.turns.user_stop.turn_analyzer_user_turn_stop_strategy import (  # n
 )
 from pipecat.turns.user_turn_strategies import UserTurnStrategies  # noqa: E402
 
+from pipeline.rt.echo_gate import SelfEchoGate  # noqa: E402
 from pipeline.rt.emotion_guard import EmotionGuardProcessor  # noqa: E402
 from pipeline.rt.moonshine_stt import MoonshineSTT  # noqa: E402
 from pipeline.rt.neutts_service import NeuttsAirService  # noqa: E402
@@ -81,6 +82,8 @@ def build_pipeline(
     tts=None,
     stt=None,
     llm=None,
+    echo_gate: bool = True,
+    echo_margin: float = 2.4,
 ):
     """Assemble the agent's pipeline.
 
@@ -114,6 +117,13 @@ def build_pipeline(
         )
     guard = EmotionGuardProcessor()
 
+    # Self-echo gate: without it the mic hears the bot through the speakers,
+    # VAD starts a "user turn" mid-reply and pipecat cancels the reply - the
+    # bot speaks one word and stops. The gate zeroes the mic audio while the
+    # bot speaks, unless a voice louder than the bot's own echo shows up,
+    # which is exactly a barge-in.
+    gate = SelfEchoGate(enabled=bool(echo_gate), margin=float(echo_margin))
+
     context = LLMContext(messages=[{"role": "system", "content": system_prompt}])
     user_agg, bot_agg = LLMContextAggregatorPair(
         context,
@@ -140,7 +150,7 @@ def build_pipeline(
 
     user_agg.add_event_handler("on_user_turn_message_added", _on_user_message)
 
-    items = [head, stt, user_agg, llm, guard, tts]
+    items = [head, gate, stt, user_agg, llm, guard, tts]
     if transport is not None:
         items.append(transport.output())
     else:
