@@ -50,6 +50,27 @@ TARGETS = {
         "Qwen/Qwen3.5-2B", None, None,
         "models/llm/qwen35_2b",
     ),
+    # --- Candidate brains for the Gemma 4 A/B (configs/brains.toml) -------
+    # Exact filenames verified on the Hub: the E2B quants come from the
+    # bartowski mirror (the ggml-org conversion only ships Q8_0/BF16), the
+    # router from the ggml-org packaging. Sizes land in the table below via
+    # the Hub API, so a wrong name fails loudly instead of fetching nothing.
+    "gemma4_e2b_q4": (
+        "bartowski/google_gemma-4-E2B-it-GGUF", None,
+        ("google_gemma-4-E2B-it-Q4_K_M.gguf",),
+        "models/llm",
+    ),
+    "gemma4_e2b_q8": (
+        "bartowski/google_gemma-4-E2B-it-GGUF", None,
+        ("google_gemma-4-E2B-it-Q8_0.gguf",),
+        "models/llm",
+    ),
+    "router_functiongemma": (
+        "ggml-org/functiongemma-270m-it-GGUF", None,
+        ("functiongemma-270m-it-q8_0.gguf",),
+        "models/llm",
+    ),
+
     # --- The voice (chapter 4.5): NeuTTS Air + NeuCodec ------------------
     # Q4_0 GGUF backbone, run by llama-cpp-python inside the agent process.
     "tts_neutts_air": (

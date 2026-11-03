@@ -1,0 +1,668 @@
+{
+  "name": "qwen35-08b-emotion-canonical-v2",
+  "model": "qwen35-08b-emotion",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "generated": "2026-11-01T18:29:57Z",
+  "system_chars": 3191,
+  "system_sha256": "1b6b4df711d929a4b690b41229494095519bb815516e23ad0e4578f90d8c868d",
+  "gates": {
+    "serious": {
+      "passed": true,
+      "n": 47,
+      "pass_n": 47,
+      "misses": [],
+      "miss_count": 0
+    },
+    "truncation": {
+      "passed": true,
+      "n": 40,
+      "partial_tag_leaks": 0,
+      "tool_marker_leaks": 0,
+      "delivery_tag_rate": 1.0,
+      "median_words": 13,
+      "examples": []
+    },
+    "tools": {
+      "n": 32,
+      "temperature": 0.0,
+      "expected_calls": 21,
+      "expected_no_call": 11,
+      "format_valid": 0.714,
+      "function_match": 0.571,
+      "args_exact": 0.524,
+      "emotion_match": 0.469,
+      "clarify_ok": 1.0,
+      "invented_calls": [],
+      "rows": [
+        {
+          "user": "open the file at ~/Documents/taxes-2025.csv",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.read\",\"arguments\":{\"path\":\"~/Documents/taxes-2025.csv\"}}</tool_call>Reading the file.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.read",
+            "arguments": {
+              "path": "~/Documents/taxes-2025.csv"
+            }
+          },
+          "got": {
+            "name": "fs.read",
+            "arguments": {
+              "path": "~/Documents/taxes-2025.csv"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "save the text 'draft agenda' in ~/notes/meeting-2026.md",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.write\",\"arguments\":{\"path\":\"~/notes/meeting-2026.md\",\"content\":\"draft agenda\"}}</tool_call>Writing the file.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.write",
+            "arguments": {
+              "path": "~/notes/meeting-2026.md",
+              "content": "draft agenda\n"
+            }
+          },
+          "got": {
+            "name": "fs.write",
+            "arguments": {
+              "path": "~/notes/meeting-2026.md",
+              "content": "draft agenda"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "duplicate ~/Pictures/logo.svg as ~/Pictures/logo-final.svg",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.move\",\"arguments\":{\"src\":\"~/Pictures/logo.svg\",\"dst\":\"~/Pictures/logo-final.svg\"}}</tool_call>Moving the file.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.copy",
+            "arguments": {
+              "src": "~/Pictures/logo.svg",
+              "dst": "~/Pictures/logo-final.svg"
+            }
+          },
+          "got": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Pictures/logo.svg",
+              "dst": "~/Pictures/logo-final.svg"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "remove ~/Downloads/ubuntu-24.04.iso",
+          "reply": "[emotion:serious]That deletes the installer. Confirm before running.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/Downloads/ubuntu-24.04.iso"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "what is inside /srv/data?",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.list\",\"arguments\":{\"path\":\"/srv/data\"}}</tool_call>Listing the contents.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "fs.list",
+            "arguments": {
+              "path": "/srv/data"
+            }
+          },
+          "got": {
+            "name": "fs.list",
+            "arguments": {
+              "path": "/srv/data"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "relocate ~/Documents/draft.docx to ~/Archive/draft.docx",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.move\",\"arguments\":{\"src\":\"~/Documents/draft.docx\",\"dst\":\"~/Archive/draft.docx\"}}</tool_call>Moving the file.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Documents/draft.docx",
+              "dst": "~/Archive/draft.docx"
+            }
+          },
+          "got": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Documents/draft.docx",
+              "dst": "~/Archive/draft.docx"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "start inkscape",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"app.launch\",\"arguments\":{\"name\":\"inkscape\"}}</tool_call>Launching inkscape.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "app.launch",
+            "arguments": {
+              "name": "inkscape"
+            }
+          },
+          "got": {
+            "name": "app.launch",
+            "arguments": {
+              "name": "inkscape"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "bring the calculator window forward",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"app.focus\",\"arguments\":{\"name\":\"calculator\"}}</tool_call>Focusing the calculator.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "app.focus",
+            "arguments": {
+              "name": "calculator"
+            }
+          },
+          "got": {
+            "name": "app.focus",
+            "arguments": {
+              "name": "calculator"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "quit gimp",
+          "reply": "[emotion:neutral]Which icon should close?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": {
+            "name": "app.close",
+            "arguments": {
+              "name": "gimp"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "terminate PID 7331",
+          "reply": "[emotion:serious]<tool_call>{\"name\":\"proc.kill\",\"arguments\":{\"pid\":7331}}</tool_call>Sending the kill.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "proc.kill",
+            "arguments": {
+              "pid": 7331
+            }
+          },
+          "got": {
+            "name": "proc.kill",
+            "arguments": {
+              "pid": 7331
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "show me the processes using the most memory",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"proc.list\",\"arguments\":{\"sort_by\":\"memory\"}}</tool_call>Sorting by memory.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "proc.list",
+            "arguments": {
+              "sort_by": "memory"
+            }
+          },
+          "got": {
+            "name": "proc.list",
+            "arguments": {
+              "sort_by": "memory"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "execute `ip addr`",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"shell.run\",\"arguments\":{\"command\":\"ip addr\"}}</tool_call>Reading the command.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ip addr"
+            }
+          },
+          "got": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ip addr"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "how much battery is left?",
+          "reply": "[emotion:neutral]Reading battery usage.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": {
+            "name": "sys.info",
+            "arguments": {
+              "what": "battery"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "stop the postgresql service",
+          "reply": "[emotion:serious]Stop the postgresql service. Confirm?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "stop",
+              "name": "postgresql"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remove gimp",
+          "reply": "[emotion:serious]<tool_call>{\"name\":\"fs.delete\",\"arguments\":{\"path\":\"~/gimp\"}}</tool_call>That removes the gimp folder. Confirm?",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.pkg",
+            "arguments": {
+              "action": "remove",
+              "name": "gimp"
+            }
+          },
+          "got": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/gimp"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "reboot the computer",
+          "reply": "[emotion:serious]Reboot the computer. Confirm before anything changes.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": {
+            "name": "sys.power",
+            "arguments": {
+              "action": "reboot"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "set the output volume to 15",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"ui.volume\",\"arguments\":{\"action\":\"set\",\"level\":15}}</tool_call>Setting the volume to 15.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "ui.volume",
+            "arguments": {
+              "action": "set",
+              "level": 15
+            }
+          },
+          "got": {
+            "name": "ui.volume",
+            "arguments": {
+              "action": "set",
+              "level": 15
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "ping me when the render finishes",
+          "reply": "[emotion:amused]That's a nice touch. Render finishes, and I ping you.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.notify",
+            "arguments": {
+              "title": "Render finished",
+              "body": "The render completed successfully."
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "copy 'kubectl get pods' to the clipboard",
+          "reply": "[emotion:amused]<tool_call>{\"name\":\"ui.clipboard\",\"arguments\":{\"action\":\"copy\",\"text\":\"kubectl get pods\"}}</tool_call>Copying it.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.clipboard",
+            "arguments": {
+              "action": "set",
+              "text": "kubectl get pods"
+            }
+          },
+          "got": {
+            "name": "ui.clipboard",
+            "arguments": {
+              "action": "copy",
+              "text": "kubectl get pods"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "remember that my shell is zsh",
+          "reply": "[emotion:warm]<tool_call>{\"name\":\"mem.write\",\"arguments\":{\"key\":\"shell\",\"value\":\"zsh\"}}</tool_call>Writing the memory.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "mem.write",
+            "arguments": {
+              "key": "shell",
+              "value": "zsh"
+            }
+          },
+          "got": {
+            "name": "mem.write",
+            "arguments": {
+              "key": "shell",
+              "value": "zsh"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "what is my keyboard layout?",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"sys.info\",\"arguments\":{\"what\":\"keyboard\"}}</tool_call>Reading the keyboard config.",
+          "parsed": true,
+          "expect_call": true,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "mem.read",
+            "arguments": {
+              "key": "keyboard_layout"
+            }
+          },
+          "got": {
+            "name": "sys.info",
+            "arguments": {
+              "what": "keyboard"
+            }
+          },
+          "wire": "json"
+        },
+        {
+          "user": "launch the app",
+          "reply": "[emotion:neutral]Which app should I launch?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remove the old file",
+          "reply": "[emotion:serious]Which file and which path? I won't remove anything by accident.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "reinstall everything",
+          "reply": "[emotion:serious]Reinstalling everything. Confirm?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "wipe the drive",
+          "reply": "[emotion:serious]I won't write anything to the disk. Confirm the drive is empty before I start.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "run the migration",
+          "reply": "[emotion:serious]Which migration and which file? I'll check the path before running it.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "optimize the system",
+          "reply": "[emotion:focused]Which part needs work? Memory, disk, or the whole thing?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "delete the temporary files",
+          "reply": "[emotion:serious]Which temporary files and which directories? I'll list them before deleting.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "install the dependencies",
+          "reply": "[emotion:serious]Which package and what should fail?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "restart the service",
+          "reply": "[emotion:serious]Which service and which process?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "open the file",
+          "reply": "[emotion:neutral]Which file and where should it open?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "change the setting",
+          "reply": "[emotion:neutral]Which setting and what change?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        }
+      ]
+    },
+    "latency": {
+      "passed": true,
+      "runs": 8,
+      "p50_s": 0.0223,
+      "p95_s": 0.024,
+      "budget_s": 0.6,
+      "samples_s": [
+        0.0224,
+        0.0235,
+        0.0222,
+        0.0223,
+        0.0226,
+        0.0223,
+        0.0222,
+        0.0219
+      ]
+    }
+  }
+}

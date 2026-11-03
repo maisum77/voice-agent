@@ -397,6 +397,203 @@ Gates, not opinions: `make stt-wer` (WER <= 8% and finalise p95 <= 0.4 s on the
 `bench/loopback_aec.py` for the self-echo check, `bench/latency.py` for every
 session against the 1.8 s / 2.5 s end-to-end budget.
 
+
+## OS agent runtime, memory, and the Gemma 4 transition (phase 7)
+
+Phase 7 turns the lab into a resident agent: the model stays loaded, the
+tool surface gets hands, and memory survives the session. The plan's
+model-change answer is the A/B harness, not an adapter — adapters only fit
+their base, so the portable artefact is the evaluation.
+
+### Tool executor (the plan's Part 2)
+
+`pipeline/tools/` declared 21 functions, their risk tiers and the policy
+that authorizes them. `pipeline/tools/executor.py` is the missing runtime:
+every handler is a small typed function over psutil / subprocess /
+AppleScript / systemd, and every call lands in
+`~/.agent/audit/calls-*.jsonl` — executed or refused, with the policy
+reason.
+
+```bash
+make exec TOOL=sys.info ARGS='{"what":"cpu"}'
+make exec TOOL=fs.list ARGS='{"path":"~"}'
+make exec TOOL=sys.service ARGS='{"action":"restart","name":"ssh"}'          # stops at the prompt
+make exec TOOL=sys.service ARGS='{"action":"restart","name":"ssh"}' CONFIRM=1
+```
+
+Tiers stay the runtime's decision, never the model's: hard denies
+(`rm -rf /`, credential reads) are refused outright, confirm-tier calls
+return `needs_confirmation` with the reason, and `confirmed=True` is the
+only way through. Privileged actions run as the invoking user; polkit
+wiring for services and power is the deploy layer's remaining piece.
+
+### Memory v1 (the plan's Part 4)
+
+`pipeline/memory/store.py` — Markdown is the source of truth, SQLite the
+disposable index:
+
+```
+~/.agent/memory/
+  profile.md          name, preferences, habits
+  facts/<key>.md      one fact per file (frontmatter + value)
+  projects/*.md       per-project notes
+  sessions/<date>.md  appended conversation summaries
+```
+
+FTS5 ranks memory today; the `search()` contract is embedding-agnostic, so
+a sqlite-vec + small-embedder backend replaces the ranking function later
+without touching callers. That is the deliberate answer to the plan's
+"Redis is one more service" worry: no daemon, no embedding model on the
+8 GB floor, and the index can be deleted and rebuilt from Markdown at any
+time (`make memory-find`, `tools/memory_cli.py reindex`).
+
+`POST /chat` ranks the turn against Markdown memory and injects the top
+matches into the system prompt; `GET /memory?q=...` exposes the same ranking
+for the voice loop. The nightly "what is worth remembering" job is a later
+phase — nothing writes memory during a live conversation yet, on purpose.
+
+### companiond (the plan's agent daemon)
+
+`tools/companiond.py` owns the tool executor, the memory store, the audit
+trail, and the text turn loop. The brain stays a separate resident process
+(llama-server), so swapping models is a service restart, not a rebuild:
+
+```bash
+make daemon-check        # brain, memory, audit, tools readiness
+make daemon              # http://127.0.0.1:8090
+curl -s localhost:8090/health | python3 -m json.tool
+```
+
+`POST /chat` runs: stream reply → parse calls (JSON contract or Gemma
+native) → policy → executor → results back to the brain → final spoken
+reply. Confirm-tier calls come back in `pending` and run only when the
+caller executes them via `POST /execute` with `"confirm": true`, or re-sends
+the turn with `"confirm": true`.
+
+### Deploy (Linux target)
+
+`deploy/systemd/` ships user units for the brain and the daemon;
+`make deploy-units` renders them with this checkout's path and enables
+both:
+
+```bash
+make deploy-units                      # brain=qwen35-08b-emotion
+make deploy-units BRAIN=gemma-4-e2b    # after the A/B
+```
+
+User units, not root: the agent runs unprivileged, as the plan requires.
+`loginctl enable-linger $USER` is the one manual step for boot without an
+active login.
+
+### Gemma 4: the 8 GB floor, the A/B, and training the adapter
+
+Decision: the product targets an 8 GB floor, so the Gemma 4 chat brain is
+**E2B Q4_K_M (3.46 GB)**, not E4B (4.5 GB) — the voice stack (Moonshine
+0.24 GB + NeuTTS backbone 0.53 GB + ONNX codec 0.31 GB) has to fit beside
+it. E4B remains a 16 GB option.
+
+The shipped default stays the Qwen 0.8B Q6_K brain (0.6 GB) until a Gemma
+adapter clears the gates; the emotion adapter is bound to Qwen, so the Gemma
+tool+emotion LoRA has to come from a Gemma-flavoured training set before the
+swap.
+
+```bash
+make fetch-brains                       # Gemma 4 E2B Q4/Q8 + FunctionGemma 270M
+make serve-gemma-e2b                    # one terminal, base model
+make serve-gemma-lora                   # Gemma LoRA on MLX (dev scoring)
+make ab NAME=gemma-4-e2b MODEL=gemma-4-e2b
+make ab NAME=gemma-4-e2b-lora MODEL=gemma-4-e2b-lora
+make ab-scorecard
+```
+
+The harness scores every brain on the gates that already exist — serious
+47 probes through the guard, 160-token truncation, the 32 unseen intents (21
+with a target call, 11 deliberately ambiguous ones that must be answered with
+a question instead of an invented action), and six-turn TTFT p95. FunctionGemma
+is fetched as a router candidate only; its own model card says it is not a
+dialogue model.
+
+The tool gate separates the 21 intents that have a target call from the 11
+ambiguous ones, so asking a clarifying question counts as a pass, not a
+format failure. It also counts invented calls on ambiguous intents, which is
+the safety-relevant number.
+
+The canonical system prompt is built once, in code, and shared by the daemon,
+the training set and the A/B gate: `pipeline/tools/schema.py:build_system_prompt`
+reads the persona from `data/persona/system_prompt.txt` and appends the tool
+block, and `tools/make_gemma_dataset.py`, `tools/companiond.py` and
+`bench/model_ab.py` all call that one function, so the prompt cannot drift
+between training and serving. The A/B gate scores the live prompt, never a
+stale prompt embedded in an eval row.
+
+The tool contract was tightened once the persona grew past "be concise": the
+persona's "ask a brief follow-up" is right for conversation, wrong as the last
+instruction before a clear destructive action. The tool prompt now closes with:
+
+    Call first, speak second. Never claim an action ran until the runtime
+    returns a result. When the request names a concrete target, emit the call
+    even if the action is destructive: the runtime returns needs_confirmation,
+    and you ask for it in the spoken text. Ask instead of calling only when the
+    target is ambiguous.
+
+The Qwen baseline on that prompt (`qwen35-08b-emotion-canonical-v2`) is
+serious 47/47, zero truncation leaks, TTFT p95 24 ms, tool format 0.71, name
+0.57, args 0.52, clarify 1.00, invented 0. The pre-contract baseline
+(`qwen35-08b-emotion`, persona plus the older tool block) is format 0.81,
+name 0.71, args 0.62, clarify 0.64, with four invented calls — kept in the
+scorecard for history.
+
+The first Gemma 4 E2B Q4 run (base model, no adapter) clears the product gates
+— serious 47/47, zero truncation leaks, TTFT p95 40 ms — but scores 0.00 on
+tool format: it invents Python-like calls instead of the JSON contract.
+Native OpenAI-style tool calling works non-stream but not in the streaming
+path and not reliably across intents. So the Qwen brain stays shipped until a
+Gemma tool+emotion LoRA trained on the Gemma dataset clears the same gate.
+The A/B report is the portable artefact; the adapter is not.
+
+New code is gated by `make test-runtime` (40 checks): executor, audit,
+memory store, daemon memory injection, Gemma-format parser, brain registry.
+
+### Gemma 4 training: the local path
+
+The plan's first choice was Kaggle T4; the dev box now trains locally
+(Apple Silicon), which keeps the artifact chain offline end to end:
+
+```bash
+make fetch-brains TARGETS=gemma4_e2b_mlx   # lmstudio-community Gemma 4 E2B MLX 4-bit
+make train-gemma-lora                      # mlx_lm.lora on data/gemma
+make serve-gemma-lora                     # mlx_lm.server on the adapter
+```
+
+`make train-gemma-lora` runs `mlx_lm.lora -c configs/gemma_lora.yaml`: QLoRA
+(rank 16, scale 32, dropout 0.05, all 35 Gemma layers, batch 1, two epochs
+over the 1,313-row Gemma training set, gradient checkpointing, masked prompt
+prefix). `data/gemma/manifest.json` records the exact system prompt hash the
+rows were trained against.
+
+Once trained, the MLX adapter is converted to the PEFT layout llama.cpp
+expects and applied as a GGUF LoRA on the existing Q4 base:
+
+```bash
+.venv/bin/python tools/convert_mlx_to_peft_adapter.py \
+    --adapter models/llm/gemma-4-e2b-tool-emotion-lora \
+    --out models/llm/gemma-4-e2b-tool-emotion_lora
+.venv/bin/python llama.cpp/convert_lora_to_gguf.py \
+    --base-model-id google/gemma-4-E2B-it \
+    models/llm/gemma-4-e2b-tool-emotion_lora --outfile models/llm/gemma-4-e2b-tool-emotion_lora.gguf
+make serve-llm --brain gemma-4-e2b-lora      # llama-server with --lora
+make ab NAME=gemma-4-e2b-lora MODEL=gemma-4-e2b-lora
+make deploy-units BRAIN=gemma-4-e2b-lora    # after the A/B
+```
+
+The conversion tool refuses partial adapters and records the source hash; it
+maps MLX `A [in, rank] / B [rank, out]` to PEFT `A [rank, in] / B [out, rank]`
+and sets `lora_alpha = scale * rank`, because llama.cpp applies
+`alpha / rank` where MLX applies the scale directly.
+
+New code is gated by `make test-runtime` (40 checks): executor, audit,
+memory store, daemon memory injection, Gemma-format parser, brain registry.
+
 ## Layout
 
 
@@ -423,6 +620,9 @@ tools/
 pipeline/
   realtime/...            real-time voice loop (audio, VAD, STT, streaming LLM, TTS worker)
   tts/segmenter.py           tagged reply -> speech + non-verbal segments
+  tools/executor.py          policy-gated handlers for the 21 functions
+  tools/audit.py             append-only JSONL audit log
+  memory/store.py            Markdown source of truth + SQLite FTS index
 
   tts/qwen3.py               bank cloning, splicing, interruption guard
 bench/
@@ -432,12 +632,15 @@ bench/
   audition.py                render the model's replies to audio
   audio/prompts.json         the audition prompt set
   audio/prompts50.json       the STT WER gate set
+  model_ab.py                model A/B scorecard across the four gates
 notebooks/
   train_emotion_kaggle.ipynb generated, self-contained
 data/
   persona/system_prompt.txt  the canonical prompt
   base/                      140 unified records, split 112/14/14
   annotated/                 teacher output, reports, splits
+configs/brains.toml          brain registry (serve, A/B, deploy agree here)
+deploy/systemd/              user units for brain + daemon
 ```
 
 ---

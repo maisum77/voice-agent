@@ -1,0 +1,19 @@
+[Unit]
+Description=voice-agent brain (llama-server, resident model)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__APP_DIR__
+ExecStart=__APP_DIR__/.venv/bin/python __APP_DIR__/tools/serve_llm.py --brain __BRAIN__
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+# The model stays loaded; a per-request reload is the classic latency bug.
+# --mlock is applied by serve_llm.py on Linux; raise the memlock limit here
+# if the kernel default is too small for the chosen brain.
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=default.target

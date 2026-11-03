@@ -160,14 +160,26 @@ class Qwen3TorchEngine(TTSEngine):
             str(model_path), device_map=device, dtype=self._dtype
         )
 
-    def synth(self, text, ref_audio, ref_text):
+    def synth(self, text, ref_audio, ref_text, emotion: str = "neutral"):
         # Bound generation length: ~10 codec tokens per word at 12 Hz,
         # capped to prevent runaway output. Default 2048 is far too high.
         # Full-text (non-streaming) mode is required for intelligible ICL
         # cloning; the streaming-simulation default misaligns ref/text.
         max_new_tokens = max(32, min(self.max_new_tokens_cap,
                                      len(text.split()) * self.max_tokens_per_word + 32))
-        wavs, sr = self.model.generate_voice_clone(
+        # Emotion is passed as an instruction so Qwen3-TTS actually adapts its
+        # prosody (amused / warm / focused / serious) rather than only swapping
+        # the reference clone clip. The 0.6B-Base clone path may not accept
+        # ``instruct`` (that is the 1.7B VoiceDesign build-time path), so we
+        # degrade gracefully to clone-only emotion if it is rejected.
+        instruct = {
+            "neutral": "Speak in a calm, natural, neutral tone.",
+            "amused": "Speak in an amused, lightly cheerful tone.",
+            "warm": "Speak in a warm, supportive, friendly tone.",
+            "focused": "Speak in a clear, focused, matter-of-fact tone.",
+            "serious": "Speak in a serious, solemn, earnest tone.",
+        }.get(emotion, "Speak in a calm, natural, neutral tone.")
+        gen_kwargs = dict(
             text=text,
             language="English",
             ref_audio=str(ref_audio),
@@ -178,6 +190,12 @@ class Qwen3TorchEngine(TTSEngine):
             temperature=self.temperature,
             repetition_penalty=1.05,
         )
+        try:
+            gen_kwargs["instruct"] = instruct
+            wavs, sr = self.model.generate_voice_clone(**gen_kwargs)
+        except TypeError:
+            gen_kwargs.pop("instruct", None)
+            wavs, sr = self.model.generate_voice_clone(**gen_kwargs)
         audio = np.asarray(wavs[0], dtype="float32")
         if audio.size == 0 or not np.isfinite(audio).all():
             raise RuntimeError("TTS produced empty or non-finite audio")
@@ -244,7 +262,7 @@ class EmotionTTS:
     def render_segment(self, seg: Segment) -> tuple[np.ndarray, int]:
         if seg.is_speech:
             ref_audio, ref_text = self.bank.reference(seg.emotion)
-            return self.engine.synth(seg.text, ref_audio, ref_text)
+            return self.engine.synth(seg.text, ref_audio, ref_text, emotion=seg.emotion)
         clip = self.bank.nonverbal(seg.nonverbal)
         if clip is None:
             return np.zeros(0, dtype="float32"), DEFAULT_SAMPLE_RATE

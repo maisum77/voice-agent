@@ -1,0 +1,67 @@
+# The brain registry: every chat model the runtime can serve is a named entry.
+#
+# serve_llm.py consumes this for --brain NAME; bench/model_ab.py scores a
+# running brain by the alias report.json looks for; deploy/systemd/ points at
+# the approved entry. One file, so the model decision cannot drift between
+# the server, the benchmarks and the deployment scripts.
+#
+# Sizes (GGUF on disk) drive the 8 GB RAM-floor decision:
+#   Gemma 4 E2B Q4_K_M  3.46 GB  <- the floor's default chat brain
+#   Gemma 4 E2B Q8_0    4.97 GB  <- quality reference for the A/B
+#   Qwen3.5-0.8B Q6_K   0.60 GB  <- shipped brain until the Gemma adapter gates
+#   FunctionGemma 270M  0.48 GB  <- optional router (not the chat brain)
+#
+# reply_format is the tool-call wire format the brain is prompted to emit:
+#   json   -> <tool_call>{"name": ..., "arguments": {...}}</tool_call>  (+ XML fallback)
+#   gemma  -> call:name{key: ->value<-} native markers (parse.py handles both)
+
+[brains.qwen35-08b-emotion]
+gguf = "models/qwen35-08b-emotion-q6_k.gguf"
+alias = "qwen35-08b-emotion"
+reply_format = "json"
+context = 4096
+max_tokens = 160
+temperature = 0.7
+top_p = 0.9
+note = "text-only Qwen3.5-0.8B merged with the v3 emotion adapter; gated: serious 47/47, truncation 200/200, TTFT p50 19 ms (M4)"
+
+[brains.gemma-4-e2b]
+gguf = "models/llm/google_gemma-4-E2B-it-Q4_K_M.gguf"
+alias = "gemma-4-e2b"
+reply_format = "gemma"
+context = 4096
+max_tokens = 160
+temperature = 0.7
+top_p = 0.9
+note = "the 8 GB-floor default; native function calling + system role; needs make fetch-brains; emotion adapter to be retrained (make ab decides first)"
+
+[brains.gemma-4-e2b-lora]
+gguf = "models/llm/google_gemma-4-E2B-it-Q4_K_M.gguf"
+lora = "models/llm/gemma-4-e2b-tool-emotion_lora.gguf"
+alias = "gemma-4-e2b-lora"
+reply_format = "json"
+context = 4096
+max_tokens = 260
+temperature = 0.7
+top_p = 0.9
+note = "Gemma 4 E2B Q4 + the round-2 tool/emotion LoRA: serious 47/47, truncation clean, format 1.00 / name 0.86 / args 0.81, TTFT p95 56 ms; clarify gate 0.727 with 3 invented calls on ambiguous intents -- v5 ambiguity retrain required before the swap"
+
+[brains.gemma-4-e2b-q8]
+gguf = "models/llm/google_gemma-4-E2B-it-Q8_0.gguf"
+alias = "gemma-4-e2b-q8"
+reply_format = "gemma"
+context = 4096
+max_tokens = 160
+temperature = 0.7
+top_p = 0.9
+note = "quality ceiling reference for the A/B on a 16 GB dev box"
+
+[brains.functiongemma-270m]
+gguf = "models/llm/functiongemma-270m-it-q8_0.gguf"
+alias = "functiongemma-270m"
+reply_format = "json"
+context = 2048
+max_tokens = 128
+temperature = 0.2
+top_p = 0.95
+note = "router candidate only: single-turn command -> tool call; not a dialogue model (Google's own card says so)"

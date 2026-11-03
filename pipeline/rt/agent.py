@@ -49,12 +49,22 @@ from pipeline.rt.moonshine_stt import MoonshineSTT  # noqa: E402
 from pipeline.rt.neutts_service import NeuttsAirService  # noqa: E402
 
 DEFAULT_SYSTEM_PROMPT = (
-    "You are a warm, dryly funny British male voice assistant in his early "
-    "thirties. Reply in one or two short sentences of plain, helpful "
-    "spoken English. Start with a delivery tag like [emotion:neutral], "
+    "You are a warm, dryly funny British voice assistant in your early "
+    "thirties, talking to a colleague sitting next to you. Speak naturally "
+    "and conversationally in plain spoken English. "
+    "LENGTH: answer first - the first sentence must stand alone as the "
+    "whole answer, because the user can cut in at any point and only the "
+    "first sentence is guaranteed to be heard. Everything after the first "
+    "sentence is optional elaboration, not preamble. Default length is "
+    "50-100 spoken words (a few sentences); use 10-25 words for commands "
+    "and yes/no, and 150-250 words only when the user asks to explain, "
+    "walk through, or go deeper. The runtime enforces these caps. "
+    "STYLE: start each reply with a delivery tag like [emotion:neutral], "
     "[emotion:amused], [emotion:warm], [emotion:focused] or "
     "[emotion:serious], chosen from what the user's message feels like. "
-    "Never yammer. Never markdown. In a data-loss or security panic the "
+    "Never yammer, never speak markdown, file paths, code, stack traces or "
+    "raw tool output - turn tool results into at most two spoken sentences "
+    "plus \"the rest is on screen\". In a data-loss or security panic the "
     "delivery is serious and there is no laughing."
 )
 
@@ -86,9 +96,12 @@ def build_pipeline(
     stt = stt if stt is not None else MoonshineSTT()
     if llm is None:
         # The sampling contract lives here: llama.cpp has no server-side
-        # --stop in the pinned build, and the plan's 160-token /
-        # double-newline stop (HF-10) must survive whichever brain serves
-        # the socket (llama-server on the target, mlx_lm on the dev box).
+        # --stop in the pinned build, and the plan's double-newline stop
+        # (HF-10) must survive whichever brain serves the socket
+        # (llama-server on the target, mlx_lm on the dev box). The service
+        # default is 160 tokens (plan level L2); the per-turn budget is
+        # passed on every generate call from pipeline/rt/dialog.py, so this
+        # default only matters for tiers that do not override it.
         llm = OpenAILLMService(
             api_key="local",
             base_url=brain_base_url,
@@ -96,8 +109,7 @@ def build_pipeline(
             settings=OpenAILLMService.Settings(
                 temperature=0.7,
                 top_p=0.9,
-                max_tokens=160,
-                extra={"stop": ["\n\n"]},
+                max_tokens=260,
             ),
         )
     guard = EmotionGuardProcessor()
@@ -112,7 +124,12 @@ def build_pipeline(
             user_turn_strategies=UserTurnStrategies(
                 stop=[TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3())]
             ),
-            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.2)),
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.5)),
+            # pipecat's default empty-turn recovery injects a `developer`
+            # message mid-conversation, which this GGUF's chat template
+            # rejects ("System message must be at the beginning"). Barging
+            # in already cancels the reply; no recovery prompt is needed.
+            empty_user_turn=None,
         ),
     )
 

@@ -149,15 +149,51 @@ async def run(args) -> int:
     await asyncio.to_thread(tts.warmup)
     print(f"  voice warm in {time.monotonic() - t0:.1f}s", flush=True)
 
-    pipeline, *_rest = build_pipeline(
+    # STT backend selection
+    if args.stt_backend == "faster-whisper":
+        from pipeline.rt.faster_whisper_stt import FasterWhisperSTT
+        stt = FasterWhisperSTT(
+            model=args.stt_model,
+            language=args.stt_language,
+            beam_size=args.stt_beam_size,
+            temperature=args.stt_temperature,
+        )
+        print(f"  STT: faster-whisper {args.stt_model} ({args.stt_language})")
+    else:
+        stt = None  # build_pipeline defaults to MoonshineSTT
+        print("  STT: Moonshine base (English only)")
+
+    pipeline, context, user_agg, guard, bot_agg = build_pipeline(
         transport=transport,
         brain_base_url=args.brain_url,
         brain_model=brain_model,
         system_prompt=args.system_prompt,
         tts=tts,
+        stt=stt,
     )
 
-    worker = PipelineWorker(pipeline, name="agent-live")
+    observers = []
+    if args.verbose:
+        from pathlib import Path as _P
+        from pipeline.rt.probes import EventTap
+
+        tap = EventTap(_P("/dev/null"), llm_from=guard)
+        observers.append(tap)
+
+        async def _print_events():
+            while True:
+                row = await tap._q.get()
+                ev = row.get("event")
+                if ev == "stt_final":
+                    print(f"\nYou: {row.get('text','')}", flush=True)
+                elif ev == "reply_end":
+                    print(f"Agent: {row.get('text','')}\n", flush=True)
+
+        printer = asyncio.create_task(_print_events())
+    else:
+        printer = None
+
+    worker = PipelineWorker(pipeline, observers=observers, name="agent-live")
     runner = WorkerRunner()
     await runner.add_workers(worker)
     run_task = asyncio.create_task(runner.run(), name="agent-runner")
@@ -178,11 +214,12 @@ async def run(args) -> int:
     except asyncio.CancelledError:
         pass
     finally:
+        if printer is not None and not printer.done():
+            printer.cancel()
+            await asyncio.gather(printer, return_exceptions=True)
         if not idle.done():
             idle.cancel()
         if run_task.done():
-            # A dead-or-exited runner resurfaces here (fail loud, D5);
-            # CancelledError = the user's stop or a normal runner exit.
             exc = run_task.exception()
             if exc is not None:
                 raise exc
@@ -203,7 +240,22 @@ def main() -> int:
                     help="PyAudio input device index (default: system default)")
     ap.add_argument("--speaker", type=int, default=None,
                     help="PyAudio output device index (default: system default)")
+    ap.add_argument("--stt-backend", default="moonshine",
+                    choices=("moonshine", "faster-whisper"),
+                    help="STT backend: moonshine (English only, local ONNX) "
+                         "or faster-whisper (multilingual, incl. Urdu/Hindi)")
+    ap.add_argument("--stt-model", default="distil-large-v3",
+                    help="STT model (faster-whisper: distil-large-v3 multilingual, "
+                         "moonshine: ignored)")
+    ap.add_argument("--stt-language", default="auto",
+                    help="STT language: en, ur, hi, or auto for detection")
+    ap.add_argument("--stt-beam-size", type=int, default=5,
+                    help="faster-whisper beam size")
+    ap.add_argument("--stt-temperature", type=float, default=0.2,
+                    help="faster-whisper temperature")
     ap.add_argument("--list-devices", action="store_true")
+    ap.add_argument("--verbose", action="store_true",
+                    help="print transcripts and replies to the console")
     args = ap.parse_args()
 
     if args.list_devices:

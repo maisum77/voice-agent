@@ -9,10 +9,16 @@ Events emitted by the realtime loop:
     vad_end          end of user speech; utterance handed to the pipeline
     turn_complete   turn classification result (semantic detector in the new stack)
     stt_final        transcribed text ready
+    turn_level       reply-length level and the token budget code enforced
     llm_first_token first token of the reply
     first_sentence  first complete sentence handed to TTS
+    speech_chunk     one complete sentence queued for synthesis
     tts_first_chunk first audio chunk synthesised
     playback_start  audio handed to the player
+    barge_cut        playback stopped (the stop signal has already dispatched)
+    barge_in         what the interruption turned out to be, after STT
+    turn_resume      a stored draft was replayed instead of regenerating
+    reply_end        the spoken turn ended: words heard, draft kept, interrupted
 """
 from __future__ import annotations
 
@@ -26,10 +32,16 @@ EVENT_NAMES = (
     "vad_end",
     "turn_complete",
     "stt_final",
+    "turn_level",
     "llm_first_token",
     "first_sentence",
+    "speech_chunk",
     "tts_first_chunk",
     "playback_start",
+    "barge_cut",
+    "barge_in",
+    "turn_resume",
+    "reply_end",
 )
 
 

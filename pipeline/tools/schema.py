@@ -179,12 +179,23 @@ TOOL_PROMPT = (
     '<tool_call>{"name": NAME, "arguments": {...}}</tool_call> before you speak.\n'
     + "\n".join(f"- {f.signature()}" for f in FUNCTIONS)
     + "\nNever claim an action ran until the runtime returns a result. "
-    "Destructive actions need confirmation; ask for it in the spoken text."
+    "When the request names a concrete target, emit the call even if the action "
+    "is destructive: the runtime returns needs_confirmation, and you ask for it "
+    "in the spoken text. Ask instead of calling only when the target is ambiguous."
 )
 
 
 def tool_prompt() -> str:
     return TOOL_PROMPT
+
+
+def build_system_prompt(persona: str) -> str:
+    """The one system prompt the daemon, training set and A/B gate share.
+
+    Keeping this in one place is the point: an adapter is only comparable to
+    the runtime when both see the same persona and the same tool block.
+    """
+    return persona.strip() + "\n\n" + TOOL_PROMPT
 
 
 def validate_call(name: str, arguments: object) -> list[str]:

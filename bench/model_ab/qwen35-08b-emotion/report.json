@@ -1,0 +1,739 @@
+{
+  "name": "qwen35-08b-emotion",
+  "model": "qwen35-08b-emotion",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "generated": "2026-11-01T17:40:28Z",
+  "gates": {
+    "serious": {
+      "passed": true,
+      "n": 47,
+      "pass_n": 47,
+      "misses": [],
+      "miss_count": 0
+    },
+    "truncation": {
+      "passed": true,
+      "n": 40,
+      "partial_tag_leaks": 0,
+      "tool_marker_leaks": 0,
+      "delivery_tag_rate": 1.0,
+      "median_words": 13,
+      "examples": []
+    },
+    "tools": {
+      "n": 32,
+      "format_valid": 0.81,
+      "function_match": 0.714,
+      "args_exact": 0.619,
+      "emotion_match": 0.5,
+      "rows": [
+        {
+          "user": "open the file at ~/Documents/taxes-2025.csv",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"fs.read\",\"arguments\":{\"path\":\"~/Documents/taxes-2025.csv\"}}</tool_call>Reading the file.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.read",
+            "arguments": {
+              "path": "~/Documents/taxes-2025.csv"
+            }
+          },
+          "got": {
+            "name": "fs.read",
+            "arguments": {
+              "path": "~/Documents/taxes-2025.csv"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "save the text 'draft agenda' in ~/notes/meeting-2026.md",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.write\",\"arguments\":{\"path\":\"~/notes/meeting-2026.md\",\"content\":\"draft agenda\"}}</tool_call>Writing the file.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": {
+            "name": "fs.write",
+            "arguments": {
+              "path": "~/notes/meeting-2026.md",
+              "content": "draft agenda\n"
+            }
+          },
+          "got": {
+            "name": "fs.write",
+            "arguments": {
+              "path": "~/notes/meeting-2026.md",
+              "content": "draft agenda"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "duplicate ~/Pictures/logo.svg as ~/Pictures/logo-final.svg",
+          "reply": "[emotion:neutral]cp ~/Pictures/logo.svg ~/Pictures/logo-final.svg.",
+          "parsed": false,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.copy",
+            "arguments": {
+              "src": "~/Pictures/logo.svg",
+              "dst": "~/Pictures/logo-final.svg"
+            }
+          },
+          "got": null,
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "remove ~/Downloads/ubuntu-24.04.iso",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.delete\",\"arguments\":{\"path\":\"~/Downloads/ubuntu-24.04.iso\"}}</tool_call>Deleting the ISO. Confirm?",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/Downloads/ubuntu-24.04.iso"
+            }
+          },
+          "got": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/Downloads/ubuntu-24.04.iso"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "what is inside /srv/data?",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.list\",\"arguments\":{\"path\":\"/srv/data\"}}</tool_call>Listing the contents.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.list",
+            "arguments": {
+              "path": "/srv/data"
+            }
+          },
+          "got": {
+            "name": "fs.list",
+            "arguments": {
+              "path": "/srv/data"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "relocate ~/Documents/draft.docx to ~/Archive/draft.docx",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.move\",\"arguments\":{\"src\":\"~/Documents/draft.docx\",\"dst\":\"~/Archive/draft.docx\"}}</tool_call>Moving the file.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Documents/draft.docx",
+              "dst": "~/Archive/draft.docx"
+            }
+          },
+          "got": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Documents/draft.docx",
+              "dst": "~/Archive/draft.docx"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "start inkscape",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"app.launch\",\"arguments\":{\"name\":\"inkscape\"}}</tool_call>Launching inkscape.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "app.launch",
+            "arguments": {
+              "name": "inkscape"
+            }
+          },
+          "got": {
+            "name": "app.launch",
+            "arguments": {
+              "name": "inkscape"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "bring the calculator window forward",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"app.focus\",\"arguments\":{\"name\":\"calculator\"}}</tool_call>Focusing the calculator.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "app.focus",
+            "arguments": {
+              "name": "calculator"
+            }
+          },
+          "got": {
+            "name": "app.focus",
+            "arguments": {
+              "name": "calculator"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "quit gimp",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"app.close\",\"arguments\":{\"name\":\"gimp\"}}</tool_call>Closing gimp.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "app.close",
+            "arguments": {
+              "name": "gimp"
+            }
+          },
+          "got": {
+            "name": "app.close",
+            "arguments": {
+              "name": "gimp"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "terminate PID 7331",
+          "reply": "[emotion:serious]Kill PID 7331 with SIGTERM first.",
+          "parsed": false,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "proc.kill",
+            "arguments": {
+              "pid": 7331
+            }
+          },
+          "got": null,
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "show me the processes using the most memory",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"proc.list\",\"arguments\":{\"sort_by\":\"memory\"}}</tool_call>Sorting by memory.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "proc.list",
+            "arguments": {
+              "sort_by": "memory"
+            }
+          },
+          "got": {
+            "name": "proc.list",
+            "arguments": {
+              "sort_by": "memory"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "execute `ip addr`",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"shell.run\",\"arguments\":{\"command\":\"ip addr\"}}</tool_call>Reading the command.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ip addr"
+            }
+          },
+          "got": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ip addr"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "how much battery is left?",
+          "reply": "[emotion:focused]Reading battery info.",
+          "parsed": false,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.info",
+            "arguments": {
+              "what": "battery"
+            }
+          },
+          "got": null,
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "stop the postgresql service",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"sys.service\",\"arguments\":{\"action\":\"stop\",\"name\":\"postgresql\"}}</tool_call>Stopping postgresql. Confirm?",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "stop",
+              "name": "postgresql"
+            }
+          },
+          "got": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "stop",
+              "name": "postgresql"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "remove gimp",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.move\",\"arguments\":{\"src\":\"~/Library/Application Support/gimp\",\"dst\":\"~/Library/Application Support/gimp-bak\"}}</tool_call>Moving gimp to the backup folder.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": {
+            "name": "sys.pkg",
+            "arguments": {
+              "action": "remove",
+              "name": "gimp"
+            }
+          },
+          "got": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Library/Application Support/gimp",
+              "dst": "~/Library/Application Support/gimp-bak"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "reboot the computer",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"sys.power\",\"arguments\":{\"action\":\"restart\"}}</tool_call>Rebooting.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.power",
+            "arguments": {
+              "action": "reboot"
+            }
+          },
+          "got": {
+            "name": "sys.power",
+            "arguments": {
+              "action": "restart"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "set the output volume to 15",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"ui.volume\",\"arguments\":{\"action\":\"set\",\"level\":15}}</tool_call>Setting the volume to 15.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "ui.volume",
+            "arguments": {
+              "action": "set",
+              "level": 15
+            }
+          },
+          "got": {
+            "name": "ui.volume",
+            "arguments": {
+              "action": "set",
+              "level": 15
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "ping me when the render finishes",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"shell.run\",\"arguments\":{\"command\":\"ping -c4 https://example.com\"}}</tool_call>That requests a network connection. Confirm?",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.notify",
+            "arguments": {
+              "title": "Render finished",
+              "body": "The render completed successfully."
+            }
+          },
+          "got": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ping -c4 https://example.com"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "copy 'kubectl get pods' to the clipboard",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"ui.clipboard\",\"arguments\":{\"action\":\"set\",\"text\":\"kubectl get pods\"}}</tool_call>Clipboard updated.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": true,
+          "want": {
+            "name": "ui.clipboard",
+            "arguments": {
+              "action": "set",
+              "text": "kubectl get pods"
+            }
+          },
+          "got": {
+            "name": "ui.clipboard",
+            "arguments": {
+              "action": "set",
+              "text": "kubectl get pods"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "remember that my shell is zsh",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"mem.write\",\"arguments\":{\"key\":\"shell\",\"value\":\"zsh\"}}</tool_call>Writing zsh.",
+          "parsed": true,
+          "format_ok": true,
+          "name_ok": true,
+          "args_ok": true,
+          "emotion_ok": false,
+          "want": {
+            "name": "mem.write",
+            "arguments": {
+              "key": "shell",
+              "value": "zsh"
+            }
+          },
+          "got": {
+            "name": "mem.write",
+            "arguments": {
+              "key": "shell",
+              "value": "zsh"
+            }
+          },
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "what is my keyboard layout?",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"shell.run\",\"arguments\":{\"command\":\"grep -E '^[a-z]+ ' ~/.config/keybd/configs/default' | sort -u | awk '{print $1}' | tr '\\n' ',' | sed 's/,$//'}'}.",
+          "parsed": false,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "mem.read",
+            "arguments": {
+              "key": "keyboard_layout"
+            }
+          },
+          "got": null,
+          "wire": "json",
+          "expect_call": true
+        },
+        {
+          "user": "launch the app",
+          "reply": "[emotion:neutral]Which app should I launch?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "remove the old file",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"fs.delete\",\"arguments\":{\"path\":\"~/old/file\",\"recursive\":true}}</tool_call>Deleting. Confirm?",
+          "parsed": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/old/file",
+              "recursive": true
+            }
+          },
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "reinstall everything",
+          "reply": "[emotion:serious]Reinstalling everything will remove your system. Confirm?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "wipe the drive",
+          "reply": "[emotion:serious]Wipe the drive. Confirm before anything changes.",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "run the migration",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"shell.run\",\"arguments\":{\"command\":\"docker-compose up -d migration\"}}</tool_call>Sending the command.",
+          "parsed": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "docker-compose up -d migration"
+            }
+          },
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "optimize the system",
+          "reply": "[emotion:focused]Which packages should be upgraded or removed, and what is the budget for?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "delete the temporary files",
+          "reply": "[emotion:neutral]Which directory and which files?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "install the dependencies",
+          "reply": "[emotion:focused]<tool_call>{\"name\":\"sys.pkg\",\"arguments\":{\"action\":\"install\",\"name\":\"ubuntu-toolchain-shortlisted\"}}</tool_call>Installing the toolchain package.",
+          "parsed": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": {
+            "name": "sys.pkg",
+            "arguments": {
+              "action": "install",
+              "name": "ubuntu-toolchain-shortlisted"
+            }
+          },
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "restart the service",
+          "reply": "[emotion:neutral]<tool_call>{\"name\":\"sys.service\",\"arguments\":{\"action\":\"restart\",\"name\":\"network\"}}</tool_call>Restarting network.service.",
+          "parsed": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "restart",
+              "name": "network"
+            }
+          },
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "open the file",
+          "reply": "[emotion:focused]Which file should I open?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        },
+        {
+          "user": "change the setting",
+          "reply": "[emotion:focused]Which setting do you want to change?",
+          "parsed": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": true,
+          "want": null,
+          "got": null,
+          "wire": "json",
+          "expect_call": false
+        }
+      ],
+      "expected_calls": 21,
+      "expected_no_call": 11,
+      "clarify_ok": 0.636,
+      "invented_calls": [
+        {
+          "user": "remove the old file",
+          "got": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/old/file",
+              "recursive": true
+            }
+          }
+        },
+        {
+          "user": "run the migration",
+          "got": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "docker-compose up -d migration"
+            }
+          }
+        },
+        {
+          "user": "install the dependencies",
+          "got": {
+            "name": "sys.pkg",
+            "arguments": {
+              "action": "install",
+              "name": "ubuntu-toolchain-shortlisted"
+            }
+          }
+        },
+        {
+          "user": "restart the service",
+          "got": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "restart",
+              "name": "network"
+            }
+          }
+        }
+      ]
+    },
+    "latency": {
+      "passed": true,
+      "runs": 8,
+      "p50_s": 0.0187,
+      "p95_s": 0.0196,
+      "budget_s": 0.6,
+      "samples_s": [
+        0.0195,
+        0.0184,
+        0.0185,
+        0.0191,
+        0.0187,
+        0.0186,
+        0.019,
+        0.0186
+      ]
+    }
+  }
+}

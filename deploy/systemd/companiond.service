@@ -1,0 +1,17 @@
+[Unit]
+Description=voice-agent companion daemon (tool executor + memory + text turns)
+After=llama-brain.service
+Wants=llama-brain.service
+
+[Service]
+Type=simple
+WorkingDirectory=__APP_DIR__
+ExecStart=__APP_DIR__/.venv/bin/python __APP_DIR__/tools/companiond.py --host 127.0.0.1 --port 8090 --brain-url http://127.0.0.1:8080/v1 --brain-model __ALIAS__
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+# Runs as the invoking user, never root: privileged actions go through polkit
+# on the OS side, and every call is audited to ~/.agent/audit/.
+[Install]
+WantedBy=default.target

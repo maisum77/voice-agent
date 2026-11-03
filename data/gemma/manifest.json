@@ -1,0 +1,35 @@
+{
+  "generated": "2026-11-03T18:58:11Z",
+  "seed": 20261101,
+  "sources": {
+    "tool": 1108,
+    "emotion": 500,
+    "ambiguity": 71
+  },
+  "kept": {
+    "tool": 1071,
+    "emotion": 267,
+    "total": 1409
+  },
+  "split": {
+    "train": 1381,
+    "valid": 28
+  },
+  "dropped": {
+    "shape": 1,
+    "duplicate": 264,
+    "degenerate_repetition": 4,
+    "conflicting_call": 1
+  },
+  "system_source": "data/persona/system_prompt.txt + schema.tool_prompt()",
+  "system_chars": 3259,
+  "system_sha256": "1ebad87b419497305a727e1d2c9d096de353bb35edac3e46ae3f8b3beb41b7ca",
+  "target_chars": {
+    "median": 116,
+    "max": 236
+  },
+  "sha256": {
+    "train": "c02bc582cc2d9f5f689ca5e0f09ef5cd0ae285f1b5145fdda0d99021e4ae82eb",
+    "valid": "12374b63fb4111f03e5cd5f7ecb16787487a99db8006dd6c7dcf164c3ddaaadc"
+  }
+}

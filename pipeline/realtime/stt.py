@@ -25,7 +25,8 @@ import numpy as np
 
 MODEL_ROOT = Path("models/moonshine")
 DISTIL_DIR = Path("models/stt/distil-small.en")
-DISTIL_HUB = "distil-small.en"  # faster-whisper's Systran/faster-distil-whisper-small.en
+DISTIL_HUB = "distil-small.en"  # faster-whisper's Systran/faster-distil-whisper-small.en (English only)
+DISTIL_LARGE_V3_HUB = "Systran/faster-distil-whisper-large-v3"  # multilingual: 99 languages incl. Urdu/Hindi, CTranslate2 format for faster-whisper
 
 MOONSHINE_FILES = ("encoder_model.onnx", "decoder_model_merged.onnx")
 
@@ -56,7 +57,7 @@ def _moonshine_local_dir(name: str) -> Optional[Path]:
 
 
 class STTBackend:
-    def transcribe(self, audio: np.ndarray, sr: int = 16000) -> str:
+    def transcribe(self, audio: np.ndarray, sr: int = 16000, language: Optional[str] = None) -> str:
         raise NotImplementedError
 
 
@@ -90,7 +91,8 @@ class MoonshineSTT(STTBackend):
             )
         self._tokenizer = load_tokenizer()
 
-    def transcribe(self, audio, sr=16000):
+    def transcribe(self, audio, sr=16000, language=None):
+        # Moonshine is English-only; language param accepted for interface compliance but ignored.
         audio = _to_16k(audio, sr)
         # Moonshine's supported range is 0.1 s - 64 s per call. Shorter
         # fragments carry no usable text; longer audio is a bug upstream
@@ -116,7 +118,8 @@ class PyWhisperCppSTT(STTBackend):
         self.model = Model(model)
         self.language = language
 
-    def transcribe(self, audio, sr=16000):
+    def transcribe(self, audio, sr=16000, language=None):
+        # Moonshine is English-only; language param accepted for interface compliance but ignored.
         audio = _to_16k(audio, sr)
         segments = self.model.transcribe(audio, language=self.language)
         return " ".join(getattr(s, "text", str(s)) for s in segments).strip()
@@ -124,18 +127,29 @@ class PyWhisperCppSTT(STTBackend):
 
 class FasterWhisperSTT(STTBackend):
     def __init__(self, model: Optional[str] = None, device: str = "cpu",
-                 compute_type: str = "int8"):
+                 compute_type: str = "int8", language: str = "auto",
+                 beam_size: int = 5, temperature: float = 0.2):
         from faster_whisper import WhisperModel
 
         if model is None:
             # Offline-first: a pinned release ships the distil weights under
             # models/stt/distil-small.en; the hub id is the online fallback.
             model = str(DISTIL_DIR) if (DISTIL_DIR / "model.bin").exists() else DISTIL_HUB
+        self.language = language
+        self.beam_size = beam_size
+        self.temperature = temperature
         self.model = WhisperModel(model, device=device, compute_type=compute_type)
 
-    def transcribe(self, audio, sr=16000):
+    def transcribe(self, audio, sr=16000, language=None):
         audio = _to_16k(audio, sr)
-        segs, _ = self.model.transcribe(audio, language="en", beam_size=1, vad_filter=True, condition_on_previous_text=False, temperature=0.0)
+        lang = language if language is not None else self.language
+        if lang == "auto":
+            lang = None  # faster-whisper: None triggers language detection
+        segs, _ = self.model.transcribe(
+            audio, language=lang, beam_size=self.beam_size,
+            vad_filter=True, condition_on_previous_text=False,
+            temperature=self.temperature,
+        )
         return " ".join(s.text for s in segs).strip()
 
 
@@ -145,7 +159,8 @@ class OpenAIWhisperSTT(STTBackend):
 
         self.model = whisper.load_model(model, device=device)
 
-    def transcribe(self, audio, sr=16000):
+    def transcribe(self, audio, sr=16000, language=None):
+        # Moonshine is English-only; language param accepted for interface compliance but ignored.
         audio = _to_16k(audio, sr)
         res = self.model.transcribe(audio, language="en")
         return (res.get("text") or "").strip()
@@ -156,7 +171,8 @@ class OpenAIWhisperSTT(STTBackend):
 _MOONSHINE_SIZES = {"base", "tiny"}
 
 
-def make_stt(backend: str = "auto", model: Optional[str] = None, device: str = "cpu"):
+def make_stt(backend: str = "auto", model: Optional[str] = None, device: str = "cpu",
+                 language: str = "en", beam_size: int = 5, temperature: float = 0.2):
     """Build an STT backend.
 
     ``backend="auto"`` selects the best engine installed (Moonshine primary,
@@ -176,14 +192,18 @@ def make_stt(backend: str = "auto", model: Optional[str] = None, device: str = "
                     pass
             # De-escalation tier: the distil fallback stays behind the same
             # interface, never a silent downgrade below it.
-            return FasterWhisperSTT(device=device)
+            return FasterWhisperSTT(device=device, language=language, beam_size=beam_size, temperature=temperature)
         # A whisper model id was named explicitly: no downgrade, raise.
-        return FasterWhisperSTT(model=hint, device=device)
+        if hint in ("distil-large-v3", "distil_large_v3"):
+            hint = DISTIL_LARGE_V3_HUB
+        return FasterWhisperSTT(model=hint, device=device, language=language, beam_size=beam_size, temperature=temperature)
 
     if backend == "moonshine":
         return MoonshineSTT(model=hint if hint in _MOONSHINE_SIZES else "base")
     if backend in ("faster-whisper", "faster_whisper"):
-        return FasterWhisperSTT(model=hint, device=device)
+        if hint in ("distil-large-v3", "distil_large_v3"):
+            hint = DISTIL_LARGE_V3_HUB
+        return FasterWhisperSTT(model=hint or DISTIL_HUB, device=device, language=language, beam_size=beam_size, temperature=temperature)
     if backend == "pywhispercpp":
         return PyWhisperCppSTT(model=hint or "base")
     if backend in ("whisper", "openai-whisper"):

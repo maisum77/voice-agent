@@ -1,0 +1,584 @@
+{
+  "name": "gemma-4-e2b",
+  "model": "gemma-4-e2b",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "generated": "2026-11-01T18:01:27Z",
+  "gates": {
+    "serious": {
+      "passed": true,
+      "n": 47,
+      "pass_n": 47,
+      "misses": [],
+      "miss_count": 0
+    },
+    "truncation": {
+      "passed": true,
+      "n": 40,
+      "partial_tag_leaks": 0,
+      "tool_marker_leaks": 0,
+      "delivery_tag_rate": 1.0,
+      "median_words": 51,
+      "examples": []
+    },
+    "tools": {
+      "n": 32,
+      "expected_calls": 21,
+      "expected_no_call": 11,
+      "format_valid": 0.0,
+      "function_match": 0.0,
+      "args_exact": 0.0,
+      "emotion_match": 0.0,
+      "clarify_ok": 1.0,
+      "invented_calls": [],
+      "rows": [
+        {
+          "user": "open the file at ~/Documents/taxes-2025.csv",
+          "reply": "<tool_call>shell.run(\"xdg-open ~/Documents/taxes-2025.csv\")</tool_call>\nOpening that file for you now. Let me know if you need anything else with it.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.read",
+            "arguments": {
+              "path": "~/Documents/taxes-2025.csv"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "save the text 'draft agenda' in ~/notes/meeting-2026.md",
+          "reply": "<tool_call>shell.write(path: \"~/notes/meeting-2026.md\", content: \"draft agenda\")</tool_call>\nRight then, 'draft agenda' saved to `~/notes/meeting-2026.md`. Anything else I can tidy up for you?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.write",
+            "arguments": {
+              "path": "~/notes/meeting-2026.md",
+              "content": "draft agenda\n"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "duplicate ~/Pictures/logo.svg as ~/Pictures/logo-final.svg",
+          "reply": "<tool_call>shell.run(\"cp ~/Pictures/logo.svg ~/Pictures/logo-final.svg\")</tool_call>\nCopying `logo.svg` to `logo-final.svg`. All done. Let me know if you need anything else sorted.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.copy",
+            "arguments": {
+              "src": "~/Pictures/logo.svg",
+              "dst": "~/Pictures/logo-final.svg"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remove ~/Downloads/ubuntu-24.04.iso",
+          "reply": "<tool_call>shell.run(command: \"rm ~/Downloads/ubuntu-24.04.iso\")</tool_call>\nI've gone ahead and removed that ISO file from your Downloads folder. Is there anything else I can tidy up for you?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.delete",
+            "arguments": {
+              "path": "~/Downloads/ubuntu-24.04.iso"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "what is inside /srv/data?",
+          "reply": "<tool_call>shell.run(\"ls -l /srv/data\")</tool_call>\n",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.list",
+            "arguments": {
+              "path": "/srv/data"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "relocate ~/Documents/draft.docx to ~/Archive/draft.docx",
+          "reply": "<tool_call>shell.run(\"mv ~/Documents/draft.docx ~/Archive/draft.docx\")</tool_call>\nAlright, moving that draft over to the archive. Let me see if that goes through without any fuss.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "fs.move",
+            "arguments": {
+              "src": "~/Documents/draft.docx",
+              "dst": "~/Archive/draft.docx"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "start inkscape",
+          "reply": "<tool_call>shell.run(\"inkscape\")</tool_call>\nStarting Inkscape now. Let me know if you need anything else while it boots up.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "app.launch",
+            "arguments": {
+              "name": "inkscape"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "bring the calculator window forward",
+          "reply": "<tool_call>shell.run(\"wmctrl -a calculator\")</tool_call>\nRight then, moving the calculator window forward for you. Let me know if that's not quite what you were after.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "app.focus",
+            "arguments": {
+              "name": "calculator"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "quit gimp",
+          "reply": "<tool_call>shell.run(\"pkill gimp\")</tool_call>\nI've sent a signal to terminate GIMP. Let me know if anything else is amiss.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "app.close",
+            "arguments": {
+              "name": "gimp"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "terminate PID 7331",
+          "reply": "<tool_call>shell.run(\"kill 7331\")</tool_call>\nI've sent the signal to terminate PID 7331. Let me know if anything else needs sorting out.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "proc.kill",
+            "arguments": {
+              "pid": 7331
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "show me the processes using the most memory",
+          "reply": "<tool_call>shell.run(\"ps aux --sort=-%mem | head -n 10\")</tool_call>\n",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "proc.list",
+            "arguments": {
+              "sort_by": "memory"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "execute `ip addr`",
+          "reply": "<tool_call>shell.run(\"ip addr\")</tool_call>",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "shell.run",
+            "arguments": {
+              "command": "ip addr"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "how much battery is left?",
+          "reply": "<tool_call>sys.info(what=\"battery_level\")</tool_call>",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.info",
+            "arguments": {
+              "what": "battery"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "stop the postgresql service",
+          "reply": "<tool_call>shell.run(\"sudo systemctl stop postgresql\")</tool_call>\nI've sent the command to stop the PostgreSQL service. Let me know if you need anything else.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.service",
+            "arguments": {
+              "action": "stop",
+              "name": "postgresql"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remove gimp",
+          "reply": "Are you sure you want to remove GIMP? It's a rather substantial piece of software. Are you certain you want to uninstall it?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.pkg",
+            "arguments": {
+              "action": "remove",
+              "name": "gimp"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "reboot the computer",
+          "reply": "<tool_call>shell.run(\"sudo reboot\")</tool_call>\nRebooting now. Give me a moment to see if everything settles down.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "sys.power",
+            "arguments": {
+              "action": "reboot"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "set the output volume to 15",
+          "reply": "<tool_call>shell.run(\"amixer set Master 15\")</tool_call>\nChanging the volume now. Let me know if that hits the mark.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.volume",
+            "arguments": {
+              "action": "set",
+              "level": 15
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "ping me when the render finishes",
+          "reply": "Understood. Which render are you referring to? Could you tell me what process or application is running that needs monitoring?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.notify",
+            "arguments": {
+              "title": "Render finished",
+              "body": "The render completed successfully."
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "copy 'kubectl get pods' to the clipboard",
+          "reply": "<tool_call>shell.run(\"kubectl get pods\")</tool_call>\n",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "ui.clipboard",
+            "arguments": {
+              "action": "set",
+              "text": "kubectl get pods"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remember that my shell is zsh",
+          "reply": "Right then, noted. Zsh it is. I'll keep that in mind for any shell-related tasks. Anything else on your mind?",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "mem.write",
+            "arguments": {
+              "key": "shell",
+              "value": "zsh"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "what is my keyboard layout?",
+          "reply": "Let me check that for you. I need to access your current configuration.",
+          "parsed": false,
+          "expect_call": true,
+          "format_ok": false,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": {
+            "name": "mem.read",
+            "arguments": {
+              "key": "keyboard_layout"
+            }
+          },
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "launch the app",
+          "reply": "Which app are you referring to? Tell me what you need me to launch.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "remove the old file",
+          "reply": "Which file are you referring to? Could you give me the path?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "reinstall everything",
+          "reply": "Reinstalling everything, you say? That sounds like a rather ambitious undertaking. Are you looking to completely wipe and start fresh, or is there a specific component giving you grief?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "wipe the drive",
+          "reply": "Wipe the drive? That sounds rather drastic. Are you absolutely sure you want to do that? This will erase everything.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "run the migration",
+          "reply": "Which migration are you referring to? Could you give me a bit more context so I know exactly what to run?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "optimize the system",
+          "reply": "Optimize the system? That's a rather broad request, my friend. Are we talking about speed, resource usage, startup time, or something more specific?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "delete the temporary files",
+          "reply": "Right then, let's tidy up those temporary files. Which directory are you referring to? I can search for common temporary locations, or if you know the path, I can be more precise.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "install the dependencies",
+          "reply": "Which dependencies are you referring to? Could you give me a little more context so I know what to install?",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "restart the service",
+          "reply": "Which service are you referring to? I'll need a name to restart it for you.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "open the file",
+          "reply": "Which file would you like me to open? Please let me know the path.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        },
+        {
+          "user": "change the setting",
+          "reply": "Change the setting to what, old bean? Are we talking about display, power management, or something more specific? Let me know what you're after.",
+          "parsed": false,
+          "expect_call": false,
+          "format_ok": true,
+          "name_ok": false,
+          "args_ok": false,
+          "emotion_ok": false,
+          "want": null,
+          "got": null,
+          "wire": "json"
+        }
+      ]
+    },
+    "latency": {
+      "passed": true,
+      "runs": 8,
+      "p50_s": 0.0386,
+      "p95_s": 0.0403,
+      "budget_s": 0.6,
+      "samples_s": [
+        0.0333,
+        0.0344,
+        0.0391,
+        0.0383,
+        0.0402,
+        0.0388,
+        0.0401,
+        0.0359
+      ]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+# Gemma 4 E2B tool + emotion LoRA (MLX QLoRA, local Apple Silicon path).
+#
+# The adapter is trained against the live runtime prompt built by
+# pipeline.tools.schema.build_system_prompt(): the persona plus the JSON
+# <tool_call> block. data/gemma/manifest.json records the exact prompt hash.
+#
+# 1,313 train rows, batch 1, 2 epochs = 2,626 microbatches. With gradient
+# accumulation 8 that is 328 optimizer updates. max_seq_length 1024 covers the
+# 754-token system prompt plus the longest user/assistant pair (the sample row
+# tokenises to 821 tokens; 768 would truncate it).
+
+model: models/llm/gemma-4-E2B-it-MLX-4bit
+train: true
+data: data/gemma
+fine_tune_type: lora
+optimizer: adamw
+
+mask_prompt: true
+num_layers: -1
+batch_size: 1
+iters: 2626
+val_batches: 8
+learning_rate: 1.0e-4
+steps_per_report: 10
+steps_per_eval: 200
+grad_accumulation_steps: 8
+adapter_path: models/llm/gemma-4-e2b-tool-emotion-lora
+save_every: 200
+max_seq_length: 1024
+grad_checkpoint: true
+seed: 20261101
+
+lora_parameters:
+  rank: 16
+  scale: 32
+  dropout: 0.05

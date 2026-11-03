@@ -37,12 +37,29 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_GGUF = ROOT / "models/qwen35-08b-emotion-q6_k.gguf"
 DEFAULT_ALIAS = "qwen35-08b-emotion"
+
+# Named brains live in one registry (configs/brains.toml) so the server, the
+# A/B harness and the deploy units cannot disagree about what a brain is.
+BRAIN_CONFIG = ROOT / "configs" / "brains.toml"
+
+
+def load_brain(name: str) -> dict:
+    if not BRAIN_CONFIG.exists():
+        raise SystemExit(f"brain registry missing: {BRAIN_CONFIG}")
+    with BRAIN_CONFIG.open("rb") as fh:
+        brains = tomllib.load(fh).get("brains", {})
+    if name not in brains:
+        raise SystemExit(
+            f"unknown brain {name!r}; available: {', '.join(sorted(brains))}"
+        )
+    return brains[name]
 
 
 def find_llama_server() -> str | None:
@@ -79,11 +96,15 @@ def build_command(args: argparse.Namespace, binpath: str) -> list[str]:
     ]
     if args.reasoning != "auto":
         cmd += ["--reasoning", args.reasoning]
+    if args.lora is not None:
+        cmd += ["--lora", str(args.lora)]
     return cmd
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--brain", default=None,
+                    help="named brain from configs/brains.toml; explicit flags still win")
     ap.add_argument("--gguf", type=Path, default=DEFAULT_GGUF)
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--host", default="127.0.0.1")
@@ -98,12 +119,39 @@ def main() -> int:
                     help="off keeps the reply in message.content (voice loop)")
     ap.add_argument("--mlock", action=argparse.BooleanOptionalAction, default=None,
                     help="pin weights; default on Linux (target), off on macOS")
+    ap.add_argument("--lora", type=Path, default=None,
+                    help="LoRA adapter GGUF (GGUF ADAPTER) to apply on top of --gguf")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+
+    if args.brain:
+        spec = load_brain(args.brain)
+        # A flag left at its default is treated as unset; an explicit value wins.
+        if args.gguf == DEFAULT_GGUF and spec.get("gguf"):
+            raw = Path(str(spec["gguf"]))
+            args.gguf = raw if raw.is_absolute() else ROOT / raw
+        if args.alias == DEFAULT_ALIAS and spec.get("alias"):
+            args.alias = str(spec["alias"])
+        if args.context == 4096 and spec.get("context"):
+            args.context = int(spec["context"])
+        if args.temperature == 0.7 and spec.get("temperature") is not None:
+            args.temperature = float(spec["temperature"])
+        if args.top_p == 0.9 and spec.get("top_p") is not None:
+            args.top_p = float(spec["top_p"])
+        if args.max_tokens == 160 and spec.get("max_tokens"):
+            args.max_tokens = int(spec["max_tokens"])
+        if args.lora is None and spec.get("lora"):
+            args.lora = Path(str(spec["lora"]))
+        print(f"[serve-llm] brain={args.brain} "
+              f"reply_format={spec.get('reply_format', '?')} "
+              f"({str(spec.get('note', ''))[:100]})")
 
     if args.mlock is None:
         args.mlock = sys.platform.startswith("linux")
 
+    if args.lora is not None and not args.lora.exists():
+        print(f"error: LoRA adapter missing: {args.lora}", file=sys.stderr)
+        return 1
     if not args.gguf.exists():
         print(f"error: GGUF missing: {args.gguf}\n"
               f"  build it with tools/merge_brain.py + llama.cpp conversion, or "
